@@ -1,0 +1,524 @@
+// @vitest-environment jsdom
+import 'fake-indexeddb/auto';
+import '@testing-library/jest-dom/vitest';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { App } from '../App';
+import { createDefaultProfile, MarkToMarketDB } from '../db';
+import { executeTrade } from '../domain/accounting';
+import { computeRunSummary, createRun } from '../domain/engine';
+import type { RunState, WeekReport } from '../domain/engine/types';
+import {
+  parseScenarioPack,
+  type ScenarioPack,
+} from '../domain/schema/scenarioPack';
+import { createGameStore } from '../store/gameStore';
+import {
+  selectPortfolioMetrics,
+  selectPositionCards,
+} from '../store/selectors';
+import { TradeDrawer } from './modals/TradeDrawer';
+import { TurnResolutionModal } from './modals/TurnResolutionModal';
+import { BookScreen } from './screens/BookScreen';
+import { TopHud } from './components/TopHud';
+
+afterEach(() => {
+  cleanup();
+});
+
+function makeDollarTenWeekPack(overrides?: Partial<ScenarioPack>): ScenarioPack {
+  const raw = {
+    schemaVersion: 1,
+    packId: 'us-custom-10w',
+    packVersion: '1.0.0',
+    tierNumber: 1,
+    title: 'US Short Sprint',
+    subtitle: '10-week USD prime desk',
+    description: 'Custom USD scenario with 10 weeks and dividends.',
+    conceptsUnlocked: ['custom-usd'],
+    mechanics: {
+      allowShorting: true,
+      maxLeverage: 2.5,
+      enableBorrowFees: true,
+      enableDividends: true,
+      enableSqueezes: true,
+      enableRedemptions: true,
+      commissionBps: 10,
+      marginInterestAprPct: 8,
+      liquidationSlippagePct: 4,
+      liquidationTargetBufferPct: 5,
+    },
+    uiUnlocks: {
+      showMarginCushion: true,
+      showBorrowBadges: true,
+      showRegimeBanner: true,
+      showCarryBreakdown: true,
+      showRedemptionTracker: true,
+    },
+    rules: {
+      totalWeeks: 10,
+      startingCash: 100000,
+      currencySymbol: '$',
+      initialMarginPct: 40,
+      maintenanceMarginPct: 25,
+      quarterlyHurdlePct: 3.0,
+      redemptionPctOnMiss: 20,
+      shutdownFloorPct: 50,
+    },
+    marketModel: {
+      regimeWeights: {
+        grindUp: 0.35,
+        chop: 0.3,
+        riskOff: 0.2,
+        squeezeMania: 0.15,
+      },
+      regimeStickiness: 0.6,
+      minRegimeDurationWeeks: 2,
+    },
+    companies: [
+      {
+        id: 'acme-cloud',
+        ticker: 'ACME',
+        name: 'Acme Cloud Corp',
+        sector: 'Software',
+        archetype: 'overvalued-hype',
+        initialPrice: 100,
+        weeklyDividend: 0,
+        weeklyVolatilityPct: 6.0,
+        beta: 1.4,
+        baseBorrowRatePct: 26,
+        squeezeRisk: 'high',
+        summary: 'High-multiple software company.',
+      },
+      {
+        id: 'hudson-util',
+        ticker: 'HDSN',
+        name: 'Hudson Utilities Inc',
+        sector: 'Utilities',
+        archetype: 'cash-cow',
+        initialPrice: 50,
+        weeklyDividend: 1.5,
+        weeklyVolatilityPct: 2.5,
+        beta: 0.6,
+        baseBorrowRatePct: 4,
+        squeezeRisk: 'none',
+        summary: 'Steady cash-flow dividend payer.',
+      },
+    ],
+    catalystPool: [
+      {
+        id: 'acme-squeeze',
+        targetArchetype: 'overvalued-hype',
+        headline: 'Buyout Speculation Squeeze',
+        previewReport: 'Prime desk sees crowded short borrow tightening.',
+        whyItMoved: 'Surprise buyout rumors forced crowded shorts to cover.',
+        priceShockRangePct: [20, 35],
+        borrowSpikeRangePct: [10, 20],
+        isSqueeze: true,
+        telegraphWeeks: 1,
+      },
+    ],
+    ...overrides,
+  };
+
+  const parsed = parseScenarioPack(raw);
+  if (!parsed.ok) {
+    throw new Error(
+      `Invalid test pack: ${parsed.errors.map((e) => e.message).join(', ')}`,
+    );
+  }
+  return parsed.data;
+}
+
+describe('Phase 4 UI Verification Suite', () => {
+  it('renders non-GBP ($) and non-52-week (10w) custom pack dynamically without leaking £ or / 52', async () => {
+    const testDb = new MarkToMarketDB(`mtm-ui-test-${Date.now()}-1`);
+    const store = createGameStore(testDb);
+    const usdPack = makeDollarTenWeekPack();
+
+    await store.getState().hydrate();
+    const importRes = await store
+      .getState()
+      .importCustomPack(JSON.stringify(usdPack));
+    expect(importRes.ok).toBe(true);
+
+    const started = await store.getState().startNewRun(usdPack.packId, 'usd-seed');
+    expect(started.ok).toBe(true);
+
+    const { container } = render(
+      <App storeHook={store} skipAutoHydrate />,
+    );
+
+    // Top HUD uses $ and Week 1 / 10
+    expect(screen.getByText('$100,000')).toBeInTheDocument();
+    expect(screen.getByText('Week 1 / 10')).toBeInTheDocument();
+
+    // Check Market, Book, and Desk tabs never leak literal £ or / 52
+    for (const tabLabel of ['Market', 'Book', 'Desk']) {
+      fireEvent.click(screen.getByRole('tab', { name: tabLabel }));
+      expect(container.textContent).not.toContain('£');
+      expect(container.textContent).not.toContain('/ 52');
+      expect(container.textContent).not.toContain('/52');
+      expect(container.textContent).not.toContain('NaN');
+    }
+
+    await testDb.delete();
+  });
+
+  it('Home renders active run cards strictly from packSnapshot even after deleting the custom pack', async () => {
+    const testDb = new MarkToMarketDB(`mtm-ui-test-${Date.now()}-2`);
+    const store = createGameStore(testDb);
+    const usdPack = makeDollarTenWeekPack({
+      packId: 'ephemeral-custom-pack',
+      title: 'Ephemeral USD Desk',
+    });
+
+    await store.getState().hydrate();
+    await store.getState().importCustomPack(JSON.stringify(usdPack));
+    const started = await store
+      .getState()
+      .startNewRun(usdPack.packId, 'snapshot-seed');
+    expect(started.ok).toBe(true);
+
+    // Return to Home and delete the custom pack from IndexedDB
+    store.getState().closeActiveView();
+    await store.getState().removeCustomPack(usdPack.packId);
+    expect(store.getState().customPacks).toHaveLength(0);
+
+    render(<App storeHook={store} skipAutoHydrate />);
+
+    // Active run card still displays packSnapshot title, $, and Wk 1/10
+    const activeSection = screen.getByRole('region', { name: 'Active Runs' });
+    expect(within(activeSection).getByText('Ephemeral USD Desk')).toBeInTheDocument();
+    expect(within(activeSection).getByText('Wk 1/10')).toBeInTheDocument();
+    expect(within(activeSection).getByText('$100,000')).toBeInTheDocument();
+
+    // Resuming works seamlessly from packSnapshot
+    fireEvent.click(within(activeSection).getByRole('button', { name: /Resume Desk/i }));
+    await waitFor(() => {
+      expect(screen.getByText('Week 1 / 10')).toBeInTheDocument();
+    });
+
+    await testDb.delete();
+  });
+
+  it('Book displays "Ex-Div This Turn" and Violet short accent with green profit P&L distinct from crimson loss', () => {
+    const pack = makeDollarTenWeekPack();
+    const baseRun = createRun(pack, 'book-seed', 'run-book');
+
+    // Open a SHORT on ACME at $100 and a LONG on HDSN at $50
+    const shortRes = executeTrade(baseRun.portfolio, pack, {
+      ticker: 'ACME',
+      deltaShares: -200,
+    });
+    expect(shortRes.ok).toBe(true);
+    if (!shortRes.ok) return;
+
+    const longRes = executeTrade(shortRes.state, pack, {
+      ticker: 'HDSN',
+      deltaShares: 100,
+    });
+    expect(longRes.ok).toBe(true);
+    if (!longRes.ok) return;
+
+    // Drop ACME to $85 so the SHORT is profitable (+$3,000), drop HDSN to $45 so LONG is at a loss (-$500)
+    const runWithPrices: RunState = {
+      ...baseRun,
+      portfolio: {
+        ...longRes.state,
+        pricesPence: {
+          ...longRes.state.pricesPence,
+          ACME: 8500,
+          HDSN: 4500,
+        },
+      },
+      dividendSchedule: {
+        ...baseRun.dividendSchedule,
+        HDSN: {
+          exDivNextWeek: true,
+          upcomingDividendPence: 150,
+          nextExDivWeek: 1,
+          cadenceWeeks: 4,
+        },
+      },
+    };
+
+    const metrics = selectPortfolioMetrics(runWithPrices, pack);
+    const positions = selectPositionCards(runWithPrices, pack);
+
+    render(
+      <BookScreen
+        metrics={metrics}
+        positions={positions}
+        pack={pack}
+        onSelectTicker={vi.fn()}
+        onGoToMarket={vi.fn()}
+      />,
+    );
+
+    // Exact label "Ex-Div This Turn" (never "Ex-Div Next Wk")
+    expect(screen.getByText('Ex-Div This Turn')).toBeInTheDocument();
+    expect(screen.queryByText(/Ex-Div Next Wk/i)).not.toBeInTheDocument();
+
+    // Profitable SHORT card: Violet left accent bar (border-l-short) + green profit P&L (text-profit)
+    const shortCard = screen
+      .getByText('ACME')
+      .closest('button[data-position-side="short"]');
+    expect(shortCard).not.toBeNull();
+    expect(shortCard).toHaveClass('border-l-short');
+    const shortPnl = within(shortCard as HTMLElement).getByText('+$3,000');
+    expect(shortPnl.parentElement).toHaveClass('text-profit');
+    expect(shortPnl.parentElement).not.toHaveClass('text-danger');
+
+    // Losing LONG card: Emerald left accent bar (border-l-long) + crimson loss P&L (text-danger)
+    const longCard = screen
+      .getByText('HDSN')
+      .closest('button[data-position-side="long"]');
+    expect(longCard).not.toBeNull();
+    expect(longCard).toHaveClass('border-l-long');
+    const longPnl = within(longCard as HTMLElement).getByText('-$500');
+    expect(longPnl.parentElement).toHaveClass('text-danger');
+  });
+
+  it('Trade Drawer displays Cover / Close for held positions and separates Ex-Div This Turn from Weekly Carry', () => {
+    const pack = makeDollarTenWeekPack();
+    const baseRun = createRun(pack, 'drawer-seed', 'run-drawer');
+
+    // Hold SHORT 100 HDSN while HDSN is Ex-Div This Turn ($1.50/sh -> -$150.00 dividend debit)
+    const shortRes = executeTrade(baseRun.portfolio, pack, {
+      ticker: 'HDSN',
+      deltaShares: -100,
+    });
+    expect(shortRes.ok).toBe(true);
+    if (!shortRes.ok) return;
+
+    const runWithExDiv: RunState = {
+      ...baseRun,
+      portfolio: shortRes.state,
+      dividendSchedule: {
+        ...baseRun.dividendSchedule,
+        HDSN: {
+          exDivNextWeek: true,
+          upcomingDividendPence: 150,
+          nextExDivWeek: 1,
+          cadenceWeeks: 4,
+        },
+      },
+    };
+
+    render(
+      <TradeDrawer
+        ticker="HDSN"
+        run={runWithExDiv}
+        pack={pack}
+        profile={createDefaultProfile()}
+        isSaving={false}
+        onClose={vi.fn()}
+        onSubmitTrade={vi.fn().mockResolvedValue({ ok: true })}
+        onDismissNudge={vi.fn()}
+      />,
+    );
+
+    // Held banner and Cover / Close button
+    expect(screen.getByText(/SHORT 100/i)).toBeInTheDocument();
+    const coverBtn = screen.getByRole('button', { name: 'Cover / Close' });
+    expect(coverBtn).toBeInTheDocument();
+
+    // Ex-Div This Turn is rendered in its own row separate from Weekly Carry
+    const exDivRow = screen.getByTestId('trade-preview-ex-div');
+    expect(within(exDivRow).getByText('Ex-Div This Turn')).toBeInTheDocument();
+    expect(within(exDivRow).getByText('-$150.00')).toBeInTheDocument();
+    expect(screen.getByText('Weekly Carry')).toBeInTheDocument();
+
+    // Tapping Cover / Close sets exact flattening shares (100) and updates CTA to Confirm Cover
+    fireEvent.click(coverBtn);
+    expect(
+      screen.getByRole('button', { name: 'Confirm Cover · 100 Shares' }),
+    ).toBeEnabled();
+    // Covering flattens the short so upcoming Ex-Div obligation becomes $0.00
+    expect(within(exDivRow).getByText('$0.00')).toBeInTheDocument();
+  });
+
+  it('Empty Book and flat marginCushionPct === null render cleanly with no NaN', () => {
+    const pack = makeDollarTenWeekPack();
+    const flatRun = createRun(pack, 'flat-seed', 'run-flat');
+    const metrics = selectPortfolioMetrics(flatRun, pack);
+    expect(metrics.marginCushionPct).toBeNull();
+
+    const { container } = render(
+      <>
+        <TopHud
+          metrics={metrics}
+          week={flatRun.week}
+          status={flatRun.status}
+          pack={pack}
+          isSaving={false}
+          onBackToDesks={vi.fn()}
+          onNextWeek={vi.fn()}
+        />
+        <BookScreen
+          metrics={metrics}
+          positions={[]}
+          pack={pack}
+          onSelectTicker={vi.fn()}
+          onGoToMarket={vi.fn()}
+        />
+      </>,
+    );
+
+    expect(screen.getByText('Margin Cushion: No Exposure')).toBeInTheDocument();
+    expect(screen.getByText('Flat Book')).toBeInTheDocument();
+    expect(screen.getByText('Book is Flat')).toBeInTheDocument();
+    expect(container.textContent).not.toContain('NaN');
+  });
+
+  it('Liquidation Autopsy and Run End modals display accurate autopsy and scorecard fields', () => {
+    const pack = makeDollarTenWeekPack();
+    const baseRun = createRun(pack, 'autopsy-seed', 'run-autopsy');
+
+    const autopsyReport: WeekReport = {
+      week: 6,
+      regimeBefore: 'squeezeMania',
+      regimeAfter: 'squeezeMania',
+      regimeChanged: false,
+      marketFactorPct: 2.1,
+      carry: {
+        marginInterestPence: 12000,
+        borrowFeesPence: 43500,
+        dividendsReceivedPence: 0,
+        dividendsPaidPence: 0,
+        netCashDeltaPence: -55500,
+        byTicker: {},
+      },
+      catalystsResolved: [
+        {
+          instanceId: 'cat-1',
+          catalystId: 'acme-squeeze',
+          companyId: 'acme-cloud',
+          ticker: 'ACME',
+          headline: 'Buyout Speculation Squeeze',
+          whyItMoved: 'Surprise buyout rumors forced crowded shorts to cover.',
+          week: 6,
+          shockPct: 38.2,
+          borrowSpikePct: 15,
+          isSqueeze: true,
+          guaranteed: false,
+        },
+      ],
+      newlyTelegraphedCatalysts: [],
+      liquidations: [
+        {
+          ticker: 'ACME',
+          side: 'short',
+          sharesClosed: 180,
+          marketPricePence: 13800,
+          fillPricePence: 14352,
+          slippageCostPence: 99360,
+          realizedPnlPence: -783360,
+          reason: 'Forced short cover to restore maintenance margin buffer',
+        },
+      ],
+      totalLiquidationSlippagePence: 99360,
+      redemptionEvent: null,
+      equityBeforePence: 9500000,
+      preFlowEquityPence: 2140000,
+      postFlowEquityPence: 2140000,
+      equityAfterPence: 2140000,
+      equityDeltaPence: -7360000,
+      navIndex: 21.4,
+      weeklyNavReturnPct: -77.47,
+      marginCushionBeforePct: 11.2,
+      marginCushionAfterPct: 6.4,
+      topMovers: [
+        {
+          ticker: 'ACME',
+          previousPricePence: 10000,
+          newPricePence: 13800,
+          returnPct: 38.0,
+          previousBorrowRateAprPct: 26,
+          newBorrowRateAprPct: 41,
+        },
+      ],
+      statusAfter: 'active',
+      terminationReason: null,
+    };
+
+    const { rerender } = render(
+      <TurnResolutionModal
+        report={autopsyReport}
+        run={{ ...baseRun, week: 7, liquidationCount: 1 }}
+        pack={pack}
+        summary={null}
+        isSaving={false}
+        onContinue={vi.fn()}
+        onReplay={vi.fn()}
+        onBackToDesks={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.getByText('Forced Partial Liquidation — Week 6'),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/-\$555 \(Borrow \+ Margin Interest\)/)).toBeInTheDocument();
+    expect(
+      screen.getAllByText(/Surprise buyout rumors forced crowded shorts to cover\./).length,
+    ).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText(/180 shares/)).toBeInTheDocument();
+    expect(screen.getByText(/\$143\.52 \(4% slippage\)/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Post-Liquidation Cushion: 6\.4% · Fund Alive/),
+    ).toBeInTheDocument();
+
+    // Now render Terminal Run End (won) modal and verify scorecard & actions
+    const wonRun: RunState = {
+      ...baseRun,
+      week: 10,
+      weeksCompleted: 10,
+      status: 'won',
+      navIndex: 118.5,
+      navHistory: [100, 102, 105, 108, 111, 113, 114, 116, 117, 118, 118.5],
+      maxDrawdownPct: 4.2,
+      liquidationCount: 1,
+    };
+    const wonSummary = computeRunSummary(wonRun, pack);
+    const wonReport: WeekReport = {
+      ...autopsyReport,
+      week: 10,
+      liquidations: [],
+      statusAfter: 'won',
+      terminationReason: null,
+    };
+
+    rerender(
+      <TurnResolutionModal
+        report={wonReport}
+        run={wonRun}
+        pack={pack}
+        summary={wonSummary}
+        isSaving={false}
+        onContinue={vi.fn()}
+        onReplay={vi.fn()}
+        onBackToDesks={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText(`Grade ${wonSummary.grade}`)).toBeInTheDocument();
+    expect(screen.getByText(/Total NAV Return/i)).toBeInTheDocument();
+    expect(screen.getByText(/Max Drawdown/i)).toBeInTheDocument();
+    expect(screen.getByText(/-4\.2%/)).toBeInTheDocument();
+    expect(screen.getByText(/Forced Liquidations/i)).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Replay (New Seed)' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Back to Desks' }),
+    ).toBeInTheDocument();
+  });
+});

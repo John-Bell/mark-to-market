@@ -1,0 +1,296 @@
+import { useState } from 'react';
+import type {
+  MarketRegime,
+  ScenarioPack,
+} from '../../domain/schema/scenarioPack';
+import type { MarketRowViewModel } from '../../store/selectors';
+import {
+  formatArchetype,
+  formatMoney,
+  formatPercent,
+  getRegimeMeta,
+} from '../format';
+import { Sparkline } from '../components/Sparkline';
+
+type MarketFilter = 'all' | 'htb' | 'dividends' | 'events';
+
+interface MarketScreenProps {
+  readonly rows: readonly MarketRowViewModel[];
+  readonly currentRegime: MarketRegime;
+  readonly pack: ScenarioPack;
+  readonly onSelectTicker: (ticker: string) => void;
+}
+
+export function MarketScreen({
+  rows,
+  currentRegime,
+  pack,
+  onSelectTicker,
+}: MarketScreenProps) {
+  const [filter, setFilter] = useState<MarketFilter>('all');
+  const sym = pack.rules.currencySymbol;
+  const regimeMeta = getRegimeMeta(currentRegime);
+
+  const showHtbFilter =
+    pack.mechanics.enableBorrowFees || pack.mechanics.enableSqueezes;
+  const showDividendsFilter = pack.mechanics.enableDividends;
+  const showEventsFilter = pack.catalystPool.length > 0;
+
+  const activeFilter: MarketFilter =
+    (filter === 'htb' && !showHtbFilter) ||
+    (filter === 'dividends' && !showDividendsFilter) ||
+    (filter === 'events' && !showEventsFilter)
+      ? 'all'
+      : filter;
+
+  const filteredRows = rows.filter((row) => {
+    switch (activeFilter) {
+      case 'all':
+        return true;
+      case 'htb':
+        return (
+          (pack.mechanics.enableBorrowFees && row.borrowRateAprPct >= 15) ||
+          (pack.mechanics.enableSqueezes &&
+            (row.squeezeRisk === 'medium' || row.squeezeRisk === 'high'))
+        );
+      case 'dividends':
+        return row.exDivNextWeek && row.upcomingDividendPence > 0;
+      case 'events':
+        return row.pendingCatalysts.length > 0;
+    }
+  });
+
+  const regimeContainerClass =
+    regimeMeta.tone === 'caution'
+      ? 'bg-caution-container text-on-caution-container'
+      : regimeMeta.tone === 'danger'
+        ? 'bg-danger-container text-on-danger-container'
+        : regimeMeta.tone === 'long'
+          ? 'bg-long-container text-on-long-container'
+          : 'bg-surface border border-outline text-on-surface-variant';
+
+  const regimeDotClass =
+    regimeMeta.tone === 'caution'
+      ? 'bg-caution'
+      : regimeMeta.tone === 'danger'
+        ? 'bg-danger'
+        : regimeMeta.tone === 'long'
+          ? 'bg-long'
+          : 'bg-on-surface-variant';
+
+  return (
+    <main className="flex-1 px-page-margin pt-gutter-lg pb-tabbar-safe flex flex-col gap-gutter-md">
+      {/* Regime Banner Chip */}
+      {pack.uiUnlocks.showRegimeBanner && (
+        <div
+          className={`flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-md border border-outline ${regimeContainerClass}`}
+        >
+          <span
+            className={`w-2 h-2 rounded-full shrink-0 ${regimeDotClass}`}
+            aria-hidden="true"
+          />
+          <span className="font-sans text-label-sm font-semibold">
+            REGIME: {regimeMeta.label} · {regimeMeta.hint}
+          </span>
+        </div>
+      )}
+
+      {/* Mechanic-Gated Filter Pills */}
+      <div
+        role="tablist"
+        aria-label="Market filters"
+        className="flex items-center gap-gutter-sm overflow-x-auto pb-gutter-xs"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeFilter === 'all'}
+          onClick={() => setFilter('all')}
+          className={`min-h-[44px] px-gutter-md rounded-full font-sans text-label-sm font-semibold shrink-0 transition-colors duration-100 ease-out ${
+            activeFilter === 'all'
+              ? 'bg-primary text-on-primary'
+              : 'bg-surface border border-outline text-on-surface-variant hover:text-on-surface'
+          }`}
+        >
+          All ({rows.length})
+        </button>
+
+        {showHtbFilter && (
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeFilter === 'htb'}
+            onClick={() => setFilter('htb')}
+            className={`min-h-[44px] px-gutter-md rounded-full font-sans text-label-sm font-semibold shrink-0 transition-colors duration-100 ease-out ${
+              activeFilter === 'htb'
+                ? 'bg-primary text-on-primary'
+                : 'bg-surface border border-outline text-on-surface-variant hover:text-on-surface'
+            }`}
+          >
+            HTB / Squeeze
+          </button>
+        )}
+
+        {showDividendsFilter && (
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeFilter === 'dividends'}
+            onClick={() => setFilter('dividends')}
+            className={`min-h-[44px] px-gutter-md rounded-full font-sans text-label-sm font-semibold shrink-0 transition-colors duration-100 ease-out ${
+              activeFilter === 'dividends'
+                ? 'bg-primary text-on-primary'
+                : 'bg-surface border border-outline text-on-surface-variant hover:text-on-surface'
+            }`}
+          >
+            Dividends
+          </button>
+        )}
+
+        {showEventsFilter && (
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeFilter === 'events'}
+            onClick={() => setFilter('events')}
+            className={`min-h-[44px] px-gutter-md rounded-full font-sans text-label-sm font-semibold shrink-0 transition-colors duration-100 ease-out ${
+              activeFilter === 'events'
+                ? 'bg-primary text-on-primary'
+                : 'bg-surface border border-outline text-on-surface-variant hover:text-on-surface'
+            }`}
+          >
+            Events
+          </button>
+        )}
+      </div>
+
+      {/* Curated Ticker Tape Stack */}
+      <section aria-label="Curated Ticker Tape" className="flex flex-col gap-gutter-sm">
+        {filteredRows.length === 0 ? (
+          <div className="bg-surface border border-outline rounded-md p-gutter-xl text-center">
+            <p className="font-body text-body-md text-on-surface-variant">
+              No stocks match this filter for the current week.
+            </p>
+          </div>
+        ) : (
+          filteredRows.map((row) => {
+            const hasPreview = row.pendingCatalysts.length > 0;
+            const isPositive = row.weeklyReturnPct >= 0;
+            const heldSide =
+              row.positionShares > 0
+                ? 'long'
+                : row.positionShares < 0
+                  ? 'short'
+                  : null;
+            const showBorrow =
+              pack.uiUnlocks.showBorrowBadges && pack.mechanics.enableBorrowFees;
+            const isHtb = row.borrowRateAprPct >= 15;
+            const showExDiv =
+              pack.mechanics.enableDividends &&
+              row.exDivNextWeek &&
+              row.upcomingDividendPence > 0;
+            const primaryEvent = row.pendingCatalysts[0];
+
+            return (
+              <button
+                key={row.ticker}
+                type="button"
+                onClick={() => onSelectTicker(row.ticker)}
+                className="w-full text-left bg-surface border border-outline rounded-md p-gutter-md flex items-center justify-between gap-gutter-sm hover:border-outline-variant transition-colors duration-100 ease-out"
+              >
+                <div className="flex flex-col gap-gutter-xs min-w-0 flex-1">
+                  <div className="flex items-center gap-gutter-xs flex-wrap">
+                    {hasPreview && (
+                      <span
+                        className="w-2.5 h-2.5 rounded-full bg-caution shrink-0"
+                        role="status"
+                        aria-label="Queued preview report"
+                      />
+                    )}
+                    <span className="font-mono text-mono-md font-semibold text-on-surface shrink-0">
+                      {row.ticker}
+                    </span>
+                    <span className="px-gutter-sm py-0.5 rounded-sm bg-surface-elevated text-on-surface-variant font-sans text-label-sm shrink-0">
+                      {formatArchetype(row.archetype)}
+                    </span>
+                    {heldSide && (
+                      <span
+                        className={`px-1.5 py-0.5 rounded-sm font-sans text-[11px] font-semibold shrink-0 ${
+                          heldSide === 'short'
+                            ? 'bg-short-container text-on-short-container'
+                            : 'bg-long-container text-on-long-container'
+                        }`}
+                      >
+                        {heldSide === 'short' ? 'SHORT' : 'LONG'}
+                      </span>
+                    )}
+                  </div>
+
+                  <span className="font-body text-body-sm text-on-surface-variant truncate">
+                    {row.name}
+                  </span>
+
+                  {(showBorrow || showExDiv || primaryEvent) && (
+                    <div className="flex flex-wrap items-center gap-gutter-xs pt-0.5">
+                      {showBorrow && (
+                        <span
+                          className={`px-gutter-sm py-0.5 rounded-sm font-sans text-label-sm font-semibold tabular-nums ${
+                            isHtb
+                              ? 'bg-caution-container text-on-caution-container'
+                              : 'bg-surface-elevated text-on-surface-variant'
+                          }`}
+                        >
+                          {isHtb
+                            ? `HTB ${row.borrowRateAprPct.toFixed(0)}%`
+                            : `GC · ${row.borrowRateAprPct.toFixed(0)}% Borrow`}
+                        </span>
+                      )}
+
+                      {showExDiv && (
+                        <span className="px-gutter-sm py-0.5 rounded-sm bg-long-container text-on-long-container font-sans text-label-sm font-semibold tabular-nums">
+                          Ex-Div This Turn ·{' '}
+                          {formatMoney(row.upcomingDividendPence, sym, {
+                            decimals: 2,
+                          })}
+                        </span>
+                      )}
+
+                      {primaryEvent && (
+                        <span className="px-gutter-sm py-0.5 rounded-sm bg-danger-container text-on-danger-container font-sans text-label-sm font-semibold">
+                          {primaryEvent.isSqueeze
+                            ? 'Squeeze Alert'
+                            : 'Catalyst Alert'}
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-gutter-sm shrink-0">
+                  <Sparkline
+                    values={row.priceHistoryPence}
+                    positive={isPositive}
+                  />
+                  <div className="flex flex-col items-end gap-gutter-xs min-w-[68px]">
+                    <span className="font-mono text-mono-md text-on-surface tabular-nums">
+                      {formatMoney(row.currentPricePence, sym, { decimals: 2 })}
+                    </span>
+                    <span
+                      className={`px-gutter-sm py-0.5 rounded-sm font-mono text-mono-sm tabular-nums ${
+                        isPositive
+                          ? 'bg-profit-container text-on-profit-container'
+                          : 'bg-danger-container text-on-danger-container'
+                      }`}
+                    >
+                      {formatPercent(row.weeklyReturnPct, { signed: true })}
+                    </span>
+                  </div>
+                </div>
+              </button>
+            );
+          })
+        )}
+      </section>
+    </main>
+  );
+}

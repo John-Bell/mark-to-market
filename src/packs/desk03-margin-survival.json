@@ -1,0 +1,216 @@
+{
+  "schemaVersion": 1,
+  "packId": "desk03-margin-survival",
+  "packVersion": "1.0.0",
+  "tierNumber": 3,
+  "title": "Desk 3: Margin Survival",
+  "subtitle": "2.5x gross leverage through choppy and Risk-Off regimes",
+  "description": "Unlock full 2.5x prime brokerage leverage. Protect your margin cushion through elevated volatility and Risk-Off selloffs before forced partial liquidation hits with 4% slippage.",
+  "conceptsUnlocked": ["full-leverage", "margin-cushion", "forced-partial-liquidation", "risk-off-regimes"],
+  "mechanics": {
+    "allowShorting": true,
+    "maxLeverage": 2.5,
+    "enableBorrowFees": true,
+    "enableDividends": true,
+    "enableSqueezes": false,
+    "enableRedemptions": false,
+    "commissionBps": 10,
+    "marginInterestAprPct": 8,
+    "liquidationSlippagePct": 4,
+    "liquidationTargetBufferPct": 5
+  },
+  "uiUnlocks": {
+    "showMarginCushion": true,
+    "showBorrowBadges": true,
+    "showRegimeBanner": true,
+    "showCarryBreakdown": true,
+    "showRedemptionTracker": false
+  },
+  "rules": {
+    "totalWeeks": 13,
+    "startingCash": 100000,
+    "currencySymbol": "£",
+    "initialMarginPct": 40,
+    "maintenanceMarginPct": 25,
+    "quarterlyHurdlePct": 2.5,
+    "redemptionPctOnMiss": 0,
+    "shutdownFloorPct": 45
+  },
+  "marketModel": {
+    "regimeWeights": {
+      "grindUp": 0.25,
+      "chop": 0.35,
+      "riskOff": 0.4,
+      "squeezeMania": 0.0
+    },
+    "regimeStickiness": 0.7,
+    "minRegimeDurationWeeks": 2
+  },
+  "companies": [
+    {
+      "id": "apex-micro",
+      "ticker": "APXM",
+      "name": "Apex Micro Systems",
+      "sector": "Semiconductors",
+      "archetype": "overvalued-hype",
+      "initialPrice": 118,
+      "weeklyDividend": 0,
+      "weeklyVolatilityPct": 7.8,
+      "beta": 1.65,
+      "baseBorrowRatePct": 14,
+      "squeezeRisk": "medium",
+      "summary": "High-beta semiconductor leader sensitive to macro rate and capex swings."
+    },
+    {
+      "id": "shoreditch-cloud",
+      "ticker": "SHOR",
+      "name": "Shoreditch Cloud PLC",
+      "sector": "Software",
+      "archetype": "overvalued-hype",
+      "initialPrice": 96,
+      "weeklyDividend": 0,
+      "weeklyVolatilityPct": 7.5,
+      "beta": 1.55,
+      "baseBorrowRatePct": 16,
+      "squeezeRisk": "medium",
+      "summary": "Long-duration software multiple heavily exposed to Risk-Off drawdowns."
+    },
+    {
+      "id": "tyne-shipping",
+      "ticker": "TYNE",
+      "name": "Tyne Shipping Lines",
+      "sector": "Industrials",
+      "archetype": "cyclical",
+      "initialPrice": 60,
+      "weeklyDividend": 0.12,
+      "weeklyVolatilityPct": 6.8,
+      "beta": 1.4,
+      "baseBorrowRatePct": 5.5,
+      "squeezeRisk": "low",
+      "summary": "North Sea container and bulk freight carrier tied to European trade flows."
+    },
+    {
+      "id": "sovereign-mining",
+      "ticker": "SOVM",
+      "name": "Sovereign Mining Group",
+      "sector": "Materials",
+      "archetype": "cyclical",
+      "initialPrice": 88,
+      "weeklyDividend": 0.2,
+      "weeklyVolatilityPct": 6.4,
+      "beta": 1.35,
+      "baseBorrowRatePct": 4.5,
+      "squeezeRisk": "low",
+      "summary": "FTSE industrial metals producer with sharp commodity beta."
+    },
+    {
+      "id": "albion-rail",
+      "ticker": "ALBR",
+      "name": "Albion Rail PLC",
+      "sector": "Industrials",
+      "archetype": "cyclical",
+      "initialPrice": 52,
+      "weeklyDividend": 0.08,
+      "weeklyVolatilityPct": 5.4,
+      "beta": 1.2,
+      "baseBorrowRatePct": 3.5,
+      "squeezeRisk": "low",
+      "summary": "UK freight operator exposed to energy costs and macro slowdown."
+    },
+    {
+      "id": "severn-grid",
+      "ticker": "SEVN",
+      "name": "Severn Grid Utilities",
+      "sector": "Utilities",
+      "archetype": "cash-cow",
+      "initialPrice": 50,
+      "weeklyDividend": 0.24,
+      "weeklyVolatilityPct": 2.8,
+      "beta": 0.5,
+      "baseBorrowRatePct": 1.5,
+      "squeezeRisk": "none",
+      "summary": "Low-beta ballast stock offering steady carry protection in Risk-Off markets."
+    },
+    {
+      "id": "cotswold-pharma",
+      "ticker": "COTS",
+      "name": "Cotswold Pharma PLC",
+      "sector": "Healthcare",
+      "archetype": "defensive",
+      "initialPrice": 86,
+      "weeklyDividend": 0.14,
+      "weeklyVolatilityPct": 3.2,
+      "beta": 0.45,
+      "baseBorrowRatePct": 1.5,
+      "squeezeRisk": "none",
+      "summary": "Defensive healthcare compounder with resilient earnings during downturns."
+    },
+    {
+      "id": "caledonia-energy",
+      "ticker": "CALE",
+      "name": "Caledonia Energy PLC",
+      "sector": "Energy",
+      "archetype": "cash-cow",
+      "initialPrice": 76,
+      "weeklyDividend": 0.3,
+      "weeklyVolatilityPct": 4.8,
+      "beta": 1.0,
+      "baseBorrowRatePct": 2.5,
+      "squeezeRisk": "low",
+      "summary": "Cash-rich energy producer with volatile spot pricing."
+    }
+  ],
+  "catalystPool": [
+    {
+      "id": "desk03-supply-shock",
+      "targetArchetype": "cyclical",
+      "headline": "Port Bottleneck & Margin Warning",
+      "previewReport": "Freight dispatch trackers point to severe schedule disruption ahead of next week's update.",
+      "whyItMoved": "Unplanned delays pushed operating costs higher and cut full-year EBIT margin guidance.",
+      "priceShockRangePct": [-24, -12],
+      "isSqueeze": false,
+      "telegraphWeeks": 1
+    },
+    {
+      "id": "desk03-hype-guidance-cut",
+      "targetArchetype": "overvalued-hype",
+      "headline": "Enterprise Capex Freeze Rumoured",
+      "previewReport": "Channel contacts report paused client deployments heading into next week's release.",
+      "whyItMoved": "Management slashed revenue outlook as enterprise customers deferred renewals.",
+      "priceShockRangePct": [-26, -14],
+      "borrowSpikeRangePct": [5, 12],
+      "isSqueeze": false,
+      "telegraphWeeks": 1
+    },
+    {
+      "id": "desk03-hype-rebound",
+      "targetArchetype": "overvalued-hype",
+      "headline": "Hyperscaler Partnership Rumour",
+      "previewReport": "Industry press reports talks on a flagship multi-year UK cloud contract next week.",
+      "whyItMoved": "Confirmed partnership lifted forward order backlog and forced bearish positioning to cover.",
+      "priceShockRangePct": [14, 26],
+      "isSqueeze": false,
+      "telegraphWeeks": 1
+    },
+    {
+      "id": "desk03-defensive-beat",
+      "targetArchetype": "defensive",
+      "headline": "Export Orders Ahead of Plan",
+      "previewReport": "Prescription tracking suggests resilient demand ahead of next week's trading statement.",
+      "whyItMoved": "Defensive revenue beat expectations and attracted Risk-Off institutional rotation.",
+      "priceShockRangePct": [6, 13],
+      "isSqueeze": false,
+      "telegraphWeeks": 1
+    }
+  ],
+  "guaranteedCatalysts": [
+    {
+      "catalystId": "desk03-supply-shock",
+      "windowWeeks": [4, 7]
+    },
+    {
+      "catalystId": "desk03-hype-rebound",
+      "windowWeeks": [8, 11]
+    }
+  ]
+}
