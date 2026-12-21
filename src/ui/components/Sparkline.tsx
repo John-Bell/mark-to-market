@@ -2,9 +2,24 @@ import type { ChangeDirection } from '../format';
 
 interface SparklineProps {
   readonly values: readonly number[];
-  readonly direction: ChangeDirection;
+  readonly direction?: ChangeDirection;
   readonly width?: number;
   readonly height?: number;
+}
+
+function getSliceDirection(slice: readonly number[]): ChangeDirection {
+  if (slice.length < 2) {
+    return 'flat';
+  }
+  const first = slice[0]!;
+  const last = slice[slice.length - 1]!;
+  if (last > first) {
+    return 'positive';
+  }
+  if (last < first) {
+    return 'negative';
+  }
+  return 'flat';
 }
 
 export function Sparkline({
@@ -13,13 +28,6 @@ export function Sparkline({
   width = 52,
   height = 24,
 }: SparklineProps) {
-  const stroke =
-    direction === 'positive'
-      ? '#22C55E'
-      : direction === 'negative'
-        ? '#F43F5E'
-        : '#8B95A7';
-
   if (values.length < 2) {
     return (
       <svg
@@ -28,6 +36,7 @@ export function Sparkline({
         viewBox={`0 0 ${width} ${height}`}
         fill="none"
         aria-hidden="true"
+        data-direction="flat"
         className="shrink-0"
       >
         <line
@@ -44,6 +53,13 @@ export function Sparkline({
   }
 
   const slice = values.slice(-14);
+  const resolvedDirection = direction ?? getSliceDirection(slice);
+  const stroke =
+    resolvedDirection === 'positive'
+      ? '#22C55E'
+      : resolvedDirection === 'negative'
+        ? '#F43F5E'
+        : '#8B95A7';
   const minVal = Math.min(...slice);
   const maxVal = Math.max(...slice);
   const range = maxVal - minVal;
@@ -70,6 +86,7 @@ export function Sparkline({
       viewBox={`0 0 ${width} ${height}`}
       fill="none"
       aria-hidden="true"
+      data-direction={resolvedDirection}
       className="shrink-0"
     >
       <polyline

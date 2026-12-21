@@ -595,6 +595,48 @@ describe('Phase 4 UI Verification Suite', () => {
     expect(flatPill).not.toHaveClass('bg-profit-container');
     expect(screen.queryByText('+0.0%')).not.toBeInTheDocument();
 
+    // Events filter pill reflects the active event count
+    expect(screen.getByRole('tab', { name: 'Events (1)' })).toBeInTheDocument();
+
+    cleanup();
+
+    // Sparkline color reflects its own plotted multi-week trend even when the final 1W tick opposes it
+    const divergentRun: RunState = {
+      ...baseRun,
+      priceHistoryPence: {
+        ...baseRun.priceHistoryPence,
+        // 8-week downtrend (120 -> 100) with a +2% bounce on the last step
+        ACME: [12000, 11800, 11400, 11000, 10600, 10200, 9800, 10000],
+        // 8-week uptrend (40 -> 50) with a -2% dip on the last step
+        HDSN: [4000, 4200, 4400, 4600, 4800, 5000, 5100, 5000],
+      },
+    };
+    const divergentRows = selectMarketRows(divergentRun, pack);
+    render(
+      <MarketScreen
+        rows={divergentRows}
+        currentRegime={divergentRun.currentRegime}
+        pack={pack}
+        onSelectTicker={vi.fn()}
+      />,
+    );
+
+    const acmeCard = screen.getByText('ACME').closest('button')!;
+    const acmeSparkline = acmeCard.querySelector('svg[data-direction]')!;
+    expect(acmeSparkline).toHaveAttribute('data-direction', 'negative');
+    expect(acmeSparkline.querySelector('polyline')).toHaveAttribute(
+      'stroke',
+      '#F43F5E',
+    );
+
+    const hdsnCard = screen.getByText('HDSN').closest('button')!;
+    const hdsnSparkline = hdsnCard.querySelector('svg[data-direction]')!;
+    expect(hdsnSparkline).toHaveAttribute('data-direction', 'positive');
+    expect(hdsnSparkline.querySelector('polyline')).toHaveAttribute(
+      'stroke',
+      '#22C55E',
+    );
+
     cleanup();
 
     // TradeDrawer displays sector + observable stats and full previewReport without raw archetype or whyItMoved

@@ -153,19 +153,19 @@ export function getRegimeMeta(regime: MarketRegime): RegimeDisplayMeta {
     case 'chop':
       return {
         label: 'Choppy Tape',
-        hint: 'Range-bound dispersion · Stock-picking market',
+        hint: 'Range-bound · Stock-picking market',
         tone: 'neutral',
       };
     case 'riskOff':
       return {
         label: 'Risk-Off',
-        hint: 'Elevated downside volatility · Broad selling pressure',
+        hint: 'Downside volatility · Selling pressure',
         tone: 'danger',
       };
     case 'squeezeMania':
       return {
         label: 'Squeeze Mania',
-        hint: 'Elevated short risk · Rising borrow pressure',
+        hint: 'Elevated short risk · Rising borrow',
         tone: 'caution',
       };
   }
