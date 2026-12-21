@@ -1,0 +1,339 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Short Desk — Market (Curated Ticker Tape)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'background': '#0B0D12',
+        'on-background': '#F3F5F9',
+        'surface': '#141821',
+        'on-surface': '#F3F5F9',
+        'surface-elevated': '#1A202C',
+        'on-surface-elevated': '#F3F5F9',
+        'surface-muted': '#0F1219',
+        'on-surface-muted': '#8B95A7',
+        'on-surface-variant': '#8B95A7',
+        'outline': '#232A38',
+        'outline-variant': '#313A4D',
+        'primary': '#F3F5F9',
+        'on-primary': '#0B0D12',
+        'long': '#10B981',
+        'on-long': '#042419',
+        'long-container': '#0A281E',
+        'on-long-container': '#6EE7B7',
+        'short': '#8B5CF6',
+        'on-short': '#0B0D12',
+        'short-container': '#21153B',
+        'on-short-container': '#DDD6FE',
+        'profit': '#22C55E',
+        'on-profit': '#052611',
+        'profit-container': '#0A2917',
+        'on-profit-container': '#86EFAC',
+        'caution': '#F59E0B',
+        'on-caution': '#1F1200',
+        'caution-container': '#2D1D06',
+        'on-caution-container': '#FCD34D',
+        'danger': '#F43F5E',
+        'on-danger': '#0B0D12',
+        'danger-container': '#330D16',
+        'on-danger-container': '#FDA4AF',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '10px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '20px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Albert Sans"', 'sans-serif'],
+        'headline': ['"Albert Sans"', 'sans-serif'],
+        'title': ['"Albert Sans"', 'sans-serif'],
+        'body': ['"Lato"', 'sans-serif'],
+        'label': ['"Albert Sans"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '20px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Spline+Sans+Mono:wght@500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-background text-on-background font-body antialiased">
+  <div class="min-h-[884px] max-w-[440px] mx-auto bg-background flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Persistent Sticky Top HUD -->
+    <header class="sticky top-0 z-30 bg-background border-b border-outline pt-12 pb-gutter-md px-page-margin flex flex-col gap-gutter-md">
+      <div class="flex items-center justify-between gap-gutter-md">
+        <div class="flex flex-col">
+          <span class="font-display text-display-lg-mobile text-on-background tabular-nums" data-design-text-token="display-lg-mobile">£108,420</span>
+          <span class="font-label text-label-sm text-on-surface-variant tabular-nums" data-design-text-token="label-sm">Week 14 / 52</span>
+        </div>
+        <!-- COMPONENT: button-primary -->
+        <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="inline-flex items-center justify-center gap-gutter-sm min-h-[44px] px-gutter-lg py-gutter-sm rounded-full bg-primary text-on-primary font-label text-label-md hover:opacity-90 active:scale-[0.98] transition-opacity duration-state-change ease-state-change">
+          <span data-design-text-token="label-md">Next Week →</span>
+        </button>
+      </div>
+
+      <!-- Thin Margin Cushion Risk Meter -->
+      <div class="flex flex-col gap-gutter-xs">
+        <div class="flex items-center justify-between">
+          <span class="font-label text-label-sm text-caution tabular-nums" data-design-text-token="label-sm">Margin Cushion: 11.2% · Max Adverse Move</span>
+          <span class="font-mono text-mono-sm text-on-surface-variant tabular-nums" data-design-text-token="mono-sm">5–15% Caution</span>
+        </div>
+        <div class="w-full h-1.5 rounded-full bg-surface-elevated overflow-hidden">
+          <div class="h-full bg-caution rounded-full" style="width: 45%"></div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Scrollable Content -->
+    <main class="flex-1 px-page-margin pt-gutter-lg pb-28 flex flex-col gap-gutter-md">
+
+      <!-- Regime Banner Chip -->
+      <div class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-md bg-caution-container border border-outline">
+        <span class="w-2 h-2 rounded-full bg-caution shrink-0" aria-hidden="true"></span>
+        <span class="font-label text-label-sm text-on-caution-container" data-design-text-token="label-sm">REGIME: Squeeze Mania · Elevated Short Risk</span>
+      </div>
+
+      <!-- Filter Pills -->
+      <div role="tablist" aria-label="Market filters" class="flex items-center gap-gutter-sm overflow-x-auto pb-gutter-xs">
+        <button role="tab" aria-selected="true" class="min-h-[44px] px-gutter-md rounded-full bg-primary text-on-primary font-label text-label-sm shrink-0">
+          <span data-design-text-token="label-sm">All (10)</span>
+        </button>
+        <button role="tab" aria-selected="false" class="min-h-[44px] px-gutter-md rounded-full bg-surface border border-outline text-on-surface-variant font-label text-label-sm hover:text-on-surface shrink-0">
+          <span data-design-text-token="label-sm">HTB / Squeeze</span>
+        </button>
+        <button role="tab" aria-selected="false" class="min-h-[44px] px-gutter-md rounded-full bg-surface border border-outline text-on-surface-variant font-label text-label-sm hover:text-on-surface shrink-0">
+          <span data-design-text-token="label-sm">Dividends</span>
+        </button>
+        <button role="tab" aria-selected="false" class="min-h-[44px] px-gutter-md rounded-full bg-surface border border-outline text-on-surface-variant font-label text-label-sm hover:text-on-surface shrink-0">
+          <span data-design-text-token="label-sm">Events</span>
+        </button>
+      </div>
+
+      <!-- Curated Ticker Tape Stack -->
+      <section aria-label="Curated Ticker Tape" class="flex flex-col gap-gutter-sm">
+
+        <!-- 1. APEX (Preview Cue Dot) -->
+        <article data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="bg-surface border border-outline rounded-md p-gutter-md flex items-center justify-between gap-gutter-sm">
+          <div class="flex flex-col gap-gutter-xs min-w-0 flex-1">
+            <div class="flex items-center gap-gutter-sm">
+              <span class="w-2.5 h-2.5 rounded-full bg-short shrink-0" role="status" aria-label="Queued preview report"></span>
+              <span class="font-mono text-mono-md text-on-surface shrink-0" data-design-text-token="mono-md">APEX</span>
+              <span class="px-gutter-sm py-gutter-xs rounded-sm bg-surface-elevated text-on-surface-variant font-label text-label-sm shrink-0" data-design-text-token="label-sm">Overvalued Hype</span>
+            </div>
+            <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Apex Micro Systems</span>
+            <div class="flex items-center gap-gutter-xs">
+              <span class="px-gutter-sm py-gutter-xs rounded-sm bg-caution-container text-on-caution-container font-label text-label-sm tabular-nums" data-design-text-token="label-sm">HTB 42%</span>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-gutter-sm shrink-0">
+            <svg width="44" height="24" viewBox="0 0 56 24" fill="none" aria-hidden="true">
+              <polyline points="2,20 14,17 24,18 36,10 46,12 54,4" stroke="#22C55E" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"></polyline>
+            </svg>
+            <div class="flex flex-col items-end gap-gutter-xs">
+              <span class="font-mono text-mono-md text-on-surface tabular-nums" data-design-text-token="mono-md">£52.00</span>
+              <span class="px-gutter-sm py-gutter-xs rounded-sm bg-profit-container text-on-profit-container font-mono text-mono-sm tabular-nums" data-design-text-token="mono-sm">+11.4%</span>
+            </div>
+          </div>
+        </article>
+
+        <!-- 2. THAM -->
+        <article data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="bg-surface border border-outline rounded-md p-gutter-md flex items-center justify-between gap-gutter-md">
+          <div class="flex flex-col gap-gutter-xs min-w-0">
+            <div class="flex items-center gap-gutter-sm">
+              <span class="font-mono text-mono-md text-on-surface" data-design-text-token="mono-md">THAM</span>
+              <span class="px-gutter-sm py-gutter-xs rounded-sm bg-surface-elevated text-on-surface-variant font-label text-label-sm" data-design-text-token="label-sm">Cash-Cow</span>
+            </div>
+            <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Thames Valley Foods</span>
+            <div class="flex items-center gap-gutter-xs">
+              <span class="px-gutter-sm py-gutter-xs rounded-sm bg-long-container text-on-long-container font-label text-label-sm tabular-nums" data-design-text-token="label-sm">Ex-Div £0.95</span>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-gutter-md shrink-0">
+            <svg width="56" height="24" viewBox="0 0 56 24" fill="none" aria-hidden="true">
+              <polyline points="2,16 14,14 26,15 38,11 48,10 54,8" stroke="#22C55E" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"></polyline>
+            </svg>
+            <div class="flex flex-col items-end gap-gutter-xs">
+              <span class="font-mono text-mono-md text-on-surface tabular-nums" data-design-text-token="mono-md">£40.55</span>
+              <span class="px-gutter-sm py-gutter-xs rounded-sm bg-profit-container text-on-profit-container font-mono text-mono-sm tabular-nums" data-design-text-token="mono-sm">+2.1%</span>
+            </div>
+          </div>
+        </article>
+
+        <!-- 3. MAYF (Preview Cue Dot) -->
+        <article data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="bg-surface border border-outline rounded-md p-gutter-md flex items-center justify-between gap-gutter-md">
+          <div class="flex flex-col gap-gutter-xs min-w-0">
+            <div class="flex items-center gap-gutter-sm">
+              <span class="w-2.5 h-2.5 rounded-full bg-short shrink-0" role="status" aria-label="Queued preview report"></span>
+              <span class="font-mono text-mono-md text-on-surface" data-design-text-token="mono-md">MAYF</span>
+              <span class="px-gutter-sm py-gutter-xs rounded-sm bg-surface-elevated text-on-surface-variant font-label text-label-sm" data-design-text-token="label-sm">Crowded Short</span>
+            </div>
+            <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Mayfair Retail Group</span>
+            <div class="flex items-center gap-gutter-xs">
+              <span class="px-gutter-sm py-gutter-xs rounded-sm bg-danger-container text-on-danger-container font-label text-label-sm" data-design-text-token="label-sm">Guidance Alert</span>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-gutter-md shrink-0">
+            <svg width="56" height="24" viewBox="0 0 56 24" fill="none" aria-hidden="true">
+              <polyline points="2,6 14,9 26,8 36,14 46,16 54,19" stroke="#F43F5E" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"></polyline>
+            </svg>
+            <div class="flex flex-col items-end gap-gutter-xs">
+              <span class="font-mono text-mono-md text-on-surface tabular-nums" data-design-text-token="mono-md">£21.20</span>
+              <span class="px-gutter-sm py-gutter-xs rounded-sm bg-danger-container text-on-danger-container font-mono text-mono-sm tabular-nums" data-design-text-token="mono-sm">-4.6%</span>
+            </div>
+          </div>
+        </article>
+
+        <!-- 4. KEST -->
+        <article data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="bg-surface border border-outline rounded-md p-gutter-md flex items-center justify-between gap-gutter-md">
+          <div class="flex flex-col gap-gutter-xs min-w-0">
+            <div class="flex items-center gap-gutter-sm">
+              <span class="font-mono text-mono-md text-on-surface" data-design-text-token="mono-md">KEST</span>
+              <span class="px-gutter-sm py-gutter-xs rounded-sm bg-surface-elevated text-on-surface-variant font-label text-label-sm" data-design-text-token="label-sm">Crowded Short</span>
+            </div>
+            <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Kestrel Cloud Infra</span>
+            <div class="flex items-center gap-gutter-xs">
+              <span class="px-gutter-sm py-gutter-xs rounded-sm bg-caution-container text-on-caution-container font-label text-label-sm tabular-nums" data-design-text-token="label-sm">HTB 28%</span>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-gutter-md shrink-0">
+            <svg width="56" height="24" viewBox="0 0 56 24" fill="none" aria-hidden="true">
+              <polyline points="2,14 14,12 26,16 38,10 48,13 54,11" stroke="#22C55E" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"></polyline>
+            </svg>
+            <div class="flex flex-col items-end gap-gutter-xs">
+              <span class="font-mono text-mono-md text-on-surface tabular-nums" data-design-text-token="mono-md">£68.40</span>
+              <span class="px-gutter-sm py-gutter-xs rounded-sm bg-profit-container text-on-profit-container font-mono text-mono-sm tabular-nums" data-design-text-token="mono-sm">+3.8%</span>
+            </div>
+          </div>
+        </article>
+
+        <!-- 5. BRIG -->
+        <article data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="bg-surface border border-outline rounded-md p-gutter-md flex items-center justify-between gap-gutter-md">
+          <div class="flex flex-col gap-gutter-xs min-w-0">
+            <div class="flex items-center gap-gutter-sm">
+              <span class="font-mono text-mono-md text-on-surface" data-design-text-token="mono-md">BRIG</span>
+              <span class="px-gutter-sm py-gutter-xs rounded-sm bg-surface-elevated text-on-surface-variant font-label text-label-sm" data-design-text-token="label-sm">Cash-Cow</span>
+            </div>
+            <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Brighton Utilities PLC</span>
+            <div class="flex items-center gap-gutter-xs">
+              <span class="px-gutter-sm py-gutter-xs rounded-sm bg-long-container text-on-long-container font-label text-label-sm tabular-nums" data-design-text-token="label-sm">Ex-Div £1.10</span>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-gutter-md shrink-0">
+            <svg width="56" height="24" viewBox="0 0 56 24" fill="none" aria-hidden="true">
+              <polyline points="2,13 14,13 26,12 38,14 48,13 54,14" stroke="#F43F5E" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"></polyline>
+            </svg>
+            <div class="flex flex-col items-end gap-gutter-xs">
+              <span class="font-mono text-mono-md text-on-surface tabular-nums" data-design-text-token="mono-md">£31.90</span>
+              <span class="px-gutter-sm py-gutter-xs rounded-sm bg-danger-container text-on-danger-container font-mono text-mono-sm tabular-nums" data-design-text-token="mono-sm">-0.8%</span>
+            </div>
+          </div>
+        </article>
+
+        <!-- 6. VECT -->
+        <article data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="bg-surface border border-outline rounded-md p-gutter-md flex items-center justify-between gap-gutter-md">
+          <div class="flex flex-col gap-gutter-xs min-w-0">
+            <div class="flex items-center gap-gutter-sm">
+              <span class="font-mono text-mono-md text-on-surface" data-design-text-token="mono-md">VECT</span>
+              <span class="px-gutter-sm py-gutter-xs rounded-sm bg-surface-elevated text-on-surface-variant font-label text-label-sm" data-design-text-token="label-sm">Overvalued Hype</span>
+            </div>
+            <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Vector Robotics Ltd</span>
+            <div class="flex items-center gap-gutter-xs">
+              <span class="px-gutter-sm py-gutter-xs rounded-sm bg-surface-elevated text-on-surface-variant font-label text-label-sm tabular-nums" data-design-text-token="label-sm">GC · 4% Borrow</span>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-gutter-md shrink-0">
+            <svg width="56" height="24" viewBox="0 0 56 24" fill="none" aria-hidden="true">
+              <polyline points="2,18 14,15 26,11 38,13 48,7 54,6" stroke="#22C55E" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"></polyline>
+            </svg>
+            <div class="flex flex-col items-end gap-gutter-xs">
+              <span class="font-mono text-mono-md text-on-surface tabular-nums" data-design-text-token="mono-md">£84.10</span>
+              <span class="px-gutter-sm py-gutter-xs rounded-sm bg-profit-container text-on-profit-container font-mono text-mono-sm tabular-nums" data-design-text-token="mono-sm">+6.4%</span>
+            </div>
+          </div>
+        </article>
+      </section>
+    </main>
+
+    <!-- Fixed 3-Item Bottom Tab Bar -->
+    <nav aria-label="Primary navigation" class="fixed bottom-0 left-0 right-0 max-w-[440px] mx-auto z-30 bg-surface border-t border-outline pb-6">
+      <div data-component-id="tabs-with-icon" data-component-type="tabs" data-component-variant="with-icon" role="tablist" class="grid grid-cols-3">
+        <button role="tab" id="tab-book" aria-selected="false" tabindex="-1" class="flex flex-col items-center justify-center gap-gutter-xs min-h-[56px] text-on-surface-variant hover:text-on-surface border-t-2 border-t-transparent">
+          <span class="material-symbols-outlined text-[22px]" aria-hidden="true">menu_book</span>
+          <span class="font-label text-label-sm" data-design-text-token="label-sm">Book</span>
+        </button>
+        <button role="tab" id="tab-market" aria-selected="true" tabindex="0" class="flex flex-col items-center justify-center gap-gutter-xs min-h-[56px] text-on-surface border-t-2 border-t-primary">
+          <span class="material-symbols-outlined text-[22px]" aria-hidden="true">candlestick_chart</span>
+          <span class="font-label text-label-sm" data-design-text-token="label-sm">Market</span>
+        </button>
+        <button role="tab" id="tab-desk" aria-selected="false" tabindex="-1" class="flex flex-col items-center justify-center gap-gutter-xs min-h-[56px] text-on-surface-variant hover:text-on-surface border-t-2 border-t-transparent">
+          <span class="material-symbols-outlined text-[22px]" aria-hidden="true">monitoring</span>
+          <span class="font-label text-label-sm" data-design-text-token="label-sm">Desk</span>
+        </button>
+      </div>
+    </nav>
+
+  </div>
+
+
+</body></html>

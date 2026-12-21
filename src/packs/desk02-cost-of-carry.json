@@ -1,0 +1,213 @@
+{
+  "schemaVersion": 1,
+  "packId": "desk02-cost-of-carry",
+  "packVersion": "1.0.0",
+  "tierNumber": 2,
+  "title": "Desk 2: Cost of Carry",
+  "subtitle": "Borrow fees, ex-dividend outflows, and 1.5x modest leverage",
+  "description": "Being right too early can bleed your book. Manage HTB borrow rates, staggered ex-dividend dates on short positions, and margin interest at up to 1.5x gross leverage.",
+  "conceptsUnlocked": ["borrow-fees", "short-dividends", "margin-interest", "modest-leverage"],
+  "mechanics": {
+    "allowShorting": true,
+    "maxLeverage": 1.5,
+    "enableBorrowFees": true,
+    "enableDividends": true,
+    "enableSqueezes": false,
+    "enableRedemptions": false,
+    "commissionBps": 10,
+    "marginInterestAprPct": 8,
+    "liquidationSlippagePct": 4,
+    "liquidationTargetBufferPct": 5
+  },
+  "uiUnlocks": {
+    "showMarginCushion": false,
+    "showBorrowBadges": true,
+    "showRegimeBanner": true,
+    "showCarryBreakdown": true,
+    "showRedemptionTracker": false
+  },
+  "rules": {
+    "totalWeeks": 12,
+    "startingCash": 100000,
+    "currencySymbol": "£",
+    "initialMarginPct": 67,
+    "maintenanceMarginPct": 40,
+    "quarterlyHurdlePct": 2.5,
+    "redemptionPctOnMiss": 0,
+    "shutdownFloorPct": 40
+  },
+  "marketModel": {
+    "regimeWeights": {
+      "grindUp": 0.35,
+      "chop": 0.4,
+      "riskOff": 0.25,
+      "squeezeMania": 0.0
+    },
+    "regimeStickiness": 0.68,
+    "minRegimeDurationWeeks": 2
+  },
+  "companies": [
+    {
+      "id": "severn-grid",
+      "ticker": "SEVN",
+      "name": "Severn Grid Utilities",
+      "sector": "Utilities",
+      "archetype": "cash-cow",
+      "initialPrice": 50,
+      "weeklyDividend": 0.28,
+      "weeklyVolatilityPct": 2.5,
+      "beta": 0.55,
+      "baseBorrowRatePct": 1.5,
+      "squeezeRisk": "none",
+      "summary": "High-yielding utility where shorts owe hefty periodic ex-dividend payments."
+    },
+    {
+      "id": "thames-valley-foods",
+      "ticker": "TVFD",
+      "name": "Thames Valley Foods",
+      "sector": "Consumer Staples",
+      "archetype": "cash-cow",
+      "initialPrice": 62,
+      "weeklyDividend": 0.24,
+      "weeklyVolatilityPct": 2.9,
+      "beta": 0.65,
+      "baseBorrowRatePct": 1.8,
+      "squeezeRisk": "none",
+      "summary": "Cash-generative grocer paying reliable dividends every cycle."
+    },
+    {
+      "id": "caledonia-energy",
+      "ticker": "CALE",
+      "name": "Caledonia Energy PLC",
+      "sector": "Energy",
+      "archetype": "cash-cow",
+      "initialPrice": 78,
+      "weeklyDividend": 0.36,
+      "weeklyVolatilityPct": 4.0,
+      "beta": 0.95,
+      "baseBorrowRatePct": 2.5,
+      "squeezeRisk": "low",
+      "summary": "North Sea producer returning surplus free cash flow via large cash payouts."
+    },
+    {
+      "id": "shoreditch-cloud",
+      "ticker": "SHOR",
+      "name": "Shoreditch Cloud PLC",
+      "sector": "Software",
+      "archetype": "overvalued-hype",
+      "initialPrice": 94,
+      "weeklyDividend": 0,
+      "weeklyVolatilityPct": 6.2,
+      "beta": 1.45,
+      "baseBorrowRatePct": 16,
+      "squeezeRisk": "medium",
+      "summary": "Expensive cloud roll-up carrying elevated borrow costs."
+    },
+    {
+      "id": "apex-micro",
+      "ticker": "APXM",
+      "name": "Apex Micro Systems",
+      "sector": "Semiconductors",
+      "archetype": "overvalued-hype",
+      "initialPrice": 112,
+      "weeklyDividend": 0,
+      "weeklyVolatilityPct": 6.5,
+      "beta": 1.5,
+      "baseBorrowRatePct": 14,
+      "squeezeRisk": "medium",
+      "summary": "High-beta chip stock vulnerable to inventory digestion cycles."
+    },
+    {
+      "id": "bishopsgate-fintech",
+      "ticker": "BISH",
+      "name": "Bishopsgate FinTech",
+      "sector": "Financials",
+      "archetype": "crowded-short",
+      "initialPrice": 46,
+      "weeklyDividend": 0,
+      "weeklyVolatilityPct": 7.0,
+      "beta": 1.35,
+      "baseBorrowRatePct": 34,
+      "squeezeRisk": "high",
+      "summary": "Hard-to-borrow consumer lender with expensive stock loan carry."
+    },
+    {
+      "id": "mayfair-retail",
+      "ticker": "MAYF",
+      "name": "Mayfair Retail Group",
+      "sector": "Retail",
+      "archetype": "crowded-short",
+      "initialPrice": 36,
+      "weeklyDividend": 0.05,
+      "weeklyVolatilityPct": 6.0,
+      "beta": 1.2,
+      "baseBorrowRatePct": 28,
+      "squeezeRisk": "high",
+      "summary": "Over-leveraged high street retailer with scarce prime broker inventory."
+    },
+    {
+      "id": "cotswold-pharma",
+      "ticker": "COTS",
+      "name": "Cotswold Pharma PLC",
+      "sector": "Healthcare",
+      "archetype": "defensive",
+      "initialPrice": 84,
+      "weeklyDividend": 0.14,
+      "weeklyVolatilityPct": 3.0,
+      "beta": 0.5,
+      "baseBorrowRatePct": 1.5,
+      "squeezeRisk": "none",
+      "summary": "Defensive specialty pharma with steady patent-protected cash flow."
+    }
+  ],
+  "catalystPool": [
+    {
+      "id": "desk02-activist-report",
+      "targetArchetype": "overvalued-hype",
+      "headline": "Forensic Accounting Note Circulating",
+      "previewReport": "Short-focused research house is preparing a governance report due next week.",
+      "whyItMoved": "Accounting report highlighted aggressive capitalisation of software costs.",
+      "priceShockRangePct": [-22, -12],
+      "borrowSpikeRangePct": [6, 14],
+      "isSqueeze": false,
+      "telegraphWeeks": 1
+    },
+    {
+      "id": "desk02-htb-credit-downgrade",
+      "targetArchetype": "crowded-short",
+      "headline": "Credit Facility Covenant Review",
+      "previewReport": "Lenders are reviewing working-capital headroom ahead of next week's filing.",
+      "whyItMoved": "Higher refinancing spreads weighed on equity valuation.",
+      "priceShockRangePct": [-20, -10],
+      "borrowSpikeRangePct": [8, 16],
+      "isSqueeze": false,
+      "telegraphWeeks": 1
+    },
+    {
+      "id": "desk02-dividend-hike",
+      "targetArchetype": "cash-cow",
+      "headline": "Special Distribution Under Board Review",
+      "previewReport": "Management hinted at a capital return update at next week's capital markets day.",
+      "whyItMoved": "Board lifted dividend payout ratio, rewarding long holders and punishing shorts.",
+      "priceShockRangePct": [5, 11],
+      "isSqueeze": false,
+      "telegraphWeeks": 1
+    },
+    {
+      "id": "desk02-pharma-approval",
+      "targetArchetype": "defensive",
+      "headline": "MHRA Regulatory Milestone Ahead",
+      "previewReport": "Final UK licensing readout for flagship therapy lands next week.",
+      "whyItMoved": "Clean approval expanded addressable domestic prescription volume.",
+      "priceShockRangePct": [6, 13],
+      "isSqueeze": false,
+      "telegraphWeeks": 1
+    }
+  ],
+  "guaranteedCatalysts": [
+    {
+      "catalystId": "desk02-activist-report",
+      "windowWeeks": [4, 7]
+    }
+  ]
+}

@@ -1,0 +1,173 @@
+{
+  "schemaVersion": 1,
+  "packId": "desk01-going-short",
+  "packVersion": "1.0.0",
+  "tierNumber": 1,
+  "title": "Desk 1: Going Short",
+  "subtitle": "Unlevered long/short fundamentals on London equities",
+  "description": "Learn how short proceeds work on a single cash ledger without leverage, carry drag, or squeezes. Watch for telegraphed research alerts on stretched valuations.",
+  "conceptsUnlocked": ["short-selling", "telegraphed-catalysts", "single-ledger-cash"],
+  "mechanics": {
+    "allowShorting": true,
+    "maxLeverage": 1.0,
+    "enableBorrowFees": false,
+    "enableDividends": false,
+    "enableSqueezes": false,
+    "enableRedemptions": false,
+    "commissionBps": 10,
+    "marginInterestAprPct": 0,
+    "liquidationSlippagePct": 4,
+    "liquidationTargetBufferPct": 5
+  },
+  "uiUnlocks": {
+    "showMarginCushion": false,
+    "showBorrowBadges": false,
+    "showRegimeBanner": true,
+    "showCarryBreakdown": false,
+    "showRedemptionTracker": false
+  },
+  "rules": {
+    "totalWeeks": 10,
+    "startingCash": 100000,
+    "currencySymbol": "£",
+    "initialMarginPct": 100,
+    "maintenanceMarginPct": 50,
+    "quarterlyHurdlePct": 2.0,
+    "redemptionPctOnMiss": 0,
+    "shutdownFloorPct": 40
+  },
+  "marketModel": {
+    "regimeWeights": {
+      "grindUp": 0.4,
+      "chop": 0.4,
+      "riskOff": 0.2,
+      "squeezeMania": 0.0
+    },
+    "regimeStickiness": 0.65,
+    "minRegimeDurationWeeks": 2
+  },
+  "companies": [
+    {
+      "id": "shoreditch-cloud",
+      "ticker": "SHOR",
+      "name": "Shoreditch Cloud PLC",
+      "sector": "Software",
+      "archetype": "overvalued-hype",
+      "initialPrice": 92,
+      "weeklyDividend": 0,
+      "weeklyVolatilityPct": 5.5,
+      "beta": 1.4,
+      "baseBorrowRatePct": 12,
+      "squeezeRisk": "none",
+      "summary": "Fast-growing SaaS roll-up trading at 24x sales with decelerating billings."
+    },
+    {
+      "id": "apex-micro",
+      "ticker": "APXM",
+      "name": "Apex Micro Systems",
+      "sector": "Semiconductors",
+      "archetype": "overvalued-hype",
+      "initialPrice": 115,
+      "weeklyDividend": 0,
+      "weeklyVolatilityPct": 6.0,
+      "beta": 1.5,
+      "baseBorrowRatePct": 10,
+      "squeezeRisk": "none",
+      "summary": "Fabless chip designer priced for flawless data-centre orders."
+    },
+    {
+      "id": "severn-grid",
+      "ticker": "SEVN",
+      "name": "Severn Grid Utilities",
+      "sector": "Utilities",
+      "archetype": "cash-cow",
+      "initialPrice": 48,
+      "weeklyDividend": 0.18,
+      "weeklyVolatilityPct": 2.4,
+      "beta": 0.55,
+      "baseBorrowRatePct": 1.5,
+      "squeezeRisk": "none",
+      "summary": "Regulated water and power transmission operator with predictable cash flow."
+    },
+    {
+      "id": "thames-valley-foods",
+      "ticker": "TVFD",
+      "name": "Thames Valley Foods",
+      "sector": "Consumer Staples",
+      "archetype": "cash-cow",
+      "initialPrice": 64,
+      "weeklyDividend": 0.16,
+      "weeklyVolatilityPct": 2.8,
+      "beta": 0.65,
+      "baseBorrowRatePct": 1.5,
+      "squeezeRisk": "none",
+      "summary": "National supermarket supplier with sticky private-label contracts."
+    },
+    {
+      "id": "albion-rail",
+      "ticker": "ALBR",
+      "name": "Albion Rail PLC",
+      "sector": "Industrials",
+      "archetype": "cyclical",
+      "initialPrice": 54,
+      "weeklyDividend": 0.08,
+      "weeklyVolatilityPct": 4.2,
+      "beta": 1.15,
+      "baseBorrowRatePct": 3.0,
+      "squeezeRisk": "none",
+      "summary": "Freight and commuter rail operator tied to UK industrial volumes."
+    },
+    {
+      "id": "mayfair-retail",
+      "ticker": "MAYF",
+      "name": "Mayfair Retail Group",
+      "sector": "Retail",
+      "archetype": "defensive",
+      "initialPrice": 38,
+      "weeklyDividend": 0.09,
+      "weeklyVolatilityPct": 3.2,
+      "beta": 0.75,
+      "baseBorrowRatePct": 2.5,
+      "squeezeRisk": "none",
+      "summary": "Heritage luxury department chain backed by central London freehold property."
+    }
+  ],
+  "catalystPool": [
+    {
+      "id": "desk01-hype-earnings-miss",
+      "targetArchetype": "overvalued-hype",
+      "headline": "Channel Checks Flag Billings Miss",
+      "previewReport": "Desk research indicates enterprise renewals slipped ahead of next week's trading update.",
+      "whyItMoved": "Quarterly billings missed consensus and full-year revenue guidance was trimmed.",
+      "priceShockRangePct": [-24, -14],
+      "isSqueeze": false,
+      "telegraphWeeks": 1
+    },
+    {
+      "id": "desk01-cash-cow-upgrade",
+      "targetArchetype": "cash-cow",
+      "headline": "Regulator Approves Tariff Uplift",
+      "previewReport": "Draft regulatory review leans favourable on allowed return on capital next week.",
+      "whyItMoved": "Final tariff settlement beat street expectations, lifting medium-term cash visibility.",
+      "priceShockRangePct": [6, 12],
+      "isSqueeze": false,
+      "telegraphWeeks": 1
+    },
+    {
+      "id": "desk01-cyclical-contract",
+      "targetArchetype": "cyclical",
+      "headline": "Infrastructure Contract Decision Pending",
+      "previewReport": "Whitehall procurement award for regional freight corridors lands next week.",
+      "whyItMoved": "Contract pricing came in tighter than projected, pressuring forward margin estimates.",
+      "priceShockRangePct": [-12, 10],
+      "isSqueeze": false,
+      "telegraphWeeks": 1
+    }
+  ],
+  "guaranteedCatalysts": [
+    {
+      "catalystId": "desk01-hype-earnings-miss",
+      "windowWeeks": [3, 6]
+    }
+  ]
+}

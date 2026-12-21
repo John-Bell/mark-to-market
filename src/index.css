@@ -1,0 +1,130 @@
+@import "tailwindcss";
+
+@theme {
+  /* Semantic Color Palette (Short Desk Design System) */
+  --color-background: #0B0D12;
+  --color-on-background: #F3F5F9;
+  --color-surface: #141821;
+  --color-on-surface: #F3F5F9;
+  --color-surface-elevated: #1A202C;
+  --color-on-surface-elevated: #F3F5F9;
+  --color-surface-muted: #0F1219;
+  --color-on-surface-muted: #8B95A7;
+  --color-on-surface-variant: #8B95A7;
+  --color-outline: #232A38;
+  --color-outline-variant: #313A4D;
+  --color-primary: #F3F5F9;
+  --color-on-primary: #0B0D12;
+
+  /* Directional Accents */
+  --color-long: #10B981;
+  --color-on-long: #042419;
+  --color-long-container: #0A281E;
+  --color-on-long-container: #6EE7B7;
+
+  --color-short: #8B5CF6;
+  --color-on-short: #0B0D12;
+  --color-short-container: #21153B;
+  --color-on-short-container: #DDD6FE;
+
+  /* P&L & Risk States */
+  --color-profit: #22C55E;
+  --color-on-profit: #052611;
+  --color-profit-container: #0A2917;
+  --color-on-profit-container: #86EFAC;
+
+  --color-caution: #F59E0B;
+  --color-on-caution: #1F1200;
+  --color-caution-container: #2D1D06;
+  --color-on-caution-container: #FCD34D;
+
+  --color-danger: #F43F5E;
+  --color-on-danger: #0B0D12;
+  --color-danger-container: #330D16;
+  --color-on-danger-container: #FDA4AF;
+
+  /* Font Families */
+  --font-sans: "Albert Sans", system-ui, -apple-system, sans-serif;
+  --font-body: "Lato", system-ui, -apple-system, sans-serif;
+  --font-mono: "Spline Sans Mono", ui-monospace, SFMono-Regular, monospace;
+
+  /* Type Scale */
+  --text-display-lg: 2.25rem;
+  --text-display-lg--line-height: 2.625rem;
+  --text-display-lg--letter-spacing: -0.75px;
+
+  --text-display-lg-mobile: 1.75rem;
+  --text-display-lg-mobile--line-height: 2.125rem;
+  --text-display-lg-mobile--letter-spacing: -0.5px;
+
+  --text-headline-lg: 1.5rem;
+  --text-headline-lg--line-height: 1.875rem;
+  --text-headline-lg--letter-spacing: -0.4px;
+
+  --text-headline-md: 1.125rem;
+  --text-headline-md--line-height: 1.5rem;
+  --text-headline-md--letter-spacing: -0.2px;
+
+  --text-title-md: 0.9375rem;
+  --text-title-md--line-height: 1.25rem;
+  --text-title-md--letter-spacing: -0.1px;
+
+  --text-body-md: 0.875rem;
+  --text-body-md--line-height: 1.25rem;
+  --text-body-md--letter-spacing: 0px;
+
+  --text-body-sm: 0.75rem;
+  --text-body-sm--line-height: 1rem;
+  --text-body-sm--letter-spacing: 0.1px;
+
+  --text-label-md: 0.8125rem;
+  --text-label-md--line-height: 1.125rem;
+  --text-label-md--letter-spacing: 0px;
+
+  --text-label-sm: 0.75rem;
+  --text-label-sm--line-height: 0.875rem;
+  --text-label-sm--letter-spacing: 0.3px;
+
+  --text-mono-md: 0.8125rem;
+  --text-mono-md--line-height: 1.125rem;
+  --text-mono-md--letter-spacing: 0.2px;
+
+  --text-mono-sm: 0.75rem;
+  --text-mono-sm--line-height: 0.875rem;
+  --text-mono-sm--letter-spacing: 0.2px;
+
+  /* Spacing */
+  --spacing-gutter-xs: 4px;
+  --spacing-gutter-sm: 8px;
+  --spacing-gutter-md: 12px;
+  --spacing-gutter-lg: 16px;
+  --spacing-gutter-xl: 24px;
+  --spacing-section: 20px;
+  --spacing-page-margin: 16px;
+
+  /* Radii */
+  --radius-sm: 6px;
+  --radius-DEFAULT: 10px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+  --radius-full: 9999px;
+
+  /* Motion */
+  --ease-state-change: ease-out;
+  --ease-surface-enter: cubic-bezier(0.2, 0, 0, 1);
+  --ease-surface-exit: cubic-bezier(0.3, 0, 1, 1);
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--color-background);
+    color: var(--color-on-background);
+    font-family: var(--font-sans);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}

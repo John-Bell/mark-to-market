@@ -1,0 +1,266 @@
+{
+  "schemaVersion": 1,
+  "packId": "desk04-full-desk",
+  "packVersion": "1.0.0",
+  "tierNumber": 4,
+  "title": "Desk 4: Full Desk Quarter",
+  "subtitle": "All prime brokerage mechanics active with Week 13 LP hurdle",
+  "description": "A complete 13-week quarter running all mechanics: 2.5x leverage, HTB borrow spikes, telegraphed short squeezes, dividends, and the Week 13 +2.5% investor redemption gate.",
+  "conceptsUnlocked": ["short-squeezes", "quarterly-redemptions", "full-hedge-fund-risk"],
+  "mechanics": {
+    "allowShorting": true,
+    "maxLeverage": 2.5,
+    "enableBorrowFees": true,
+    "enableDividends": true,
+    "enableSqueezes": true,
+    "enableRedemptions": true,
+    "commissionBps": 10,
+    "marginInterestAprPct": 8,
+    "liquidationSlippagePct": 4,
+    "liquidationTargetBufferPct": 5
+  },
+  "uiUnlocks": {
+    "showMarginCushion": true,
+    "showBorrowBadges": true,
+    "showRegimeBanner": true,
+    "showCarryBreakdown": true,
+    "showRedemptionTracker": true
+  },
+  "rules": {
+    "totalWeeks": 13,
+    "startingCash": 100000,
+    "currencySymbol": "£",
+    "initialMarginPct": 40,
+    "maintenanceMarginPct": 25,
+    "quarterlyHurdlePct": 2.5,
+    "redemptionPctOnMiss": 20,
+    "shutdownFloorPct": 50
+  },
+  "marketModel": {
+    "regimeWeights": {
+      "grindUp": 0.32,
+      "chop": 0.3,
+      "riskOff": 0.24,
+      "squeezeMania": 0.14
+    },
+    "regimeStickiness": 0.68,
+    "minRegimeDurationWeeks": 2
+  },
+  "companies": [
+    {
+      "id": "shoreditch-cloud",
+      "ticker": "SHOR",
+      "name": "Shoreditch Cloud PLC",
+      "sector": "Software",
+      "archetype": "overvalued-hype",
+      "initialPrice": 95,
+      "weeklyDividend": 0,
+      "weeklyVolatilityPct": 6.8,
+      "beta": 1.5,
+      "baseBorrowRatePct": 16,
+      "squeezeRisk": "medium",
+      "summary": "Richly valued cloud platform sensitive to billings revisions."
+    },
+    {
+      "id": "apex-micro",
+      "ticker": "APXM",
+      "name": "Apex Micro Systems",
+      "sector": "Semiconductors",
+      "archetype": "overvalued-hype",
+      "initialPrice": 116,
+      "weeklyDividend": 0,
+      "weeklyVolatilityPct": 7.0,
+      "beta": 1.55,
+      "baseBorrowRatePct": 14,
+      "squeezeRisk": "medium",
+      "summary": "Fabless chip designer trading on aggressive AI server forecasts."
+    },
+    {
+      "id": "bishopsgate-fintech",
+      "ticker": "BISH",
+      "name": "Bishopsgate FinTech",
+      "sector": "Financials",
+      "archetype": "crowded-short",
+      "initialPrice": 44,
+      "weeklyDividend": 0,
+      "weeklyVolatilityPct": 8.0,
+      "beta": 1.35,
+      "baseBorrowRatePct": 32,
+      "squeezeRisk": "high",
+      "summary": "Heavily shorted digital lender prone to violent borrow spikes and squeezes."
+    },
+    {
+      "id": "mayfair-retail",
+      "ticker": "MAYF",
+      "name": "Mayfair Retail Group",
+      "sector": "Retail",
+      "archetype": "crowded-short",
+      "initialPrice": 35,
+      "weeklyDividend": 0,
+      "weeklyVolatilityPct": 7.4,
+      "beta": 1.25,
+      "baseBorrowRatePct": 28,
+      "squeezeRisk": "high",
+      "summary": "Crowded retail short with tight free float and private equity buyout chatter."
+    },
+    {
+      "id": "britannia-air",
+      "ticker": "BRIT",
+      "name": "Britannia Air Holdings",
+      "sector": "Transport",
+      "archetype": "crowded-short",
+      "initialPrice": 42,
+      "weeklyDividend": 0,
+      "weeklyVolatilityPct": 7.6,
+      "beta": 1.4,
+      "baseBorrowRatePct": 26,
+      "squeezeRisk": "high",
+      "summary": "Debt-laden carrier facing fuel volatility and crowded hedge fund short interest."
+    },
+    {
+      "id": "severn-grid",
+      "ticker": "SEVN",
+      "name": "Severn Grid Utilities",
+      "sector": "Utilities",
+      "archetype": "cash-cow",
+      "initialPrice": 50,
+      "weeklyDividend": 0.25,
+      "weeklyVolatilityPct": 2.6,
+      "beta": 0.55,
+      "baseBorrowRatePct": 1.5,
+      "squeezeRisk": "none",
+      "summary": "Regulated utility anchor with zero squeeze risk and reliable dividends."
+    },
+    {
+      "id": "thames-valley-foods",
+      "ticker": "TVFD",
+      "name": "Thames Valley Foods",
+      "sector": "Consumer Staples",
+      "archetype": "cash-cow",
+      "initialPrice": 64,
+      "weeklyDividend": 0.22,
+      "weeklyVolatilityPct": 2.9,
+      "beta": 0.65,
+      "baseBorrowRatePct": 1.8,
+      "squeezeRisk": "none",
+      "summary": "Steady grocery staple paying regular periodic cash dividends."
+    },
+    {
+      "id": "albion-rail",
+      "ticker": "ALBR",
+      "name": "Albion Rail PLC",
+      "sector": "Industrials",
+      "archetype": "cyclical",
+      "initialPrice": 54,
+      "weeklyDividend": 0.09,
+      "weeklyVolatilityPct": 5.0,
+      "beta": 1.15,
+      "baseBorrowRatePct": 3.5,
+      "squeezeRisk": "low",
+      "summary": "Freight and commuter rail group sensitive to UK industrial activity."
+    },
+    {
+      "id": "tyne-shipping",
+      "ticker": "TYNE",
+      "name": "Tyne Shipping Lines",
+      "sector": "Industrials",
+      "archetype": "cyclical",
+      "initialPrice": 62,
+      "weeklyDividend": 0.12,
+      "weeklyVolatilityPct": 6.2,
+      "beta": 1.3,
+      "baseBorrowRatePct": 5.5,
+      "squeezeRisk": "low",
+      "summary": "Maritime logistics operator with cyclical freight rates."
+    },
+    {
+      "id": "cotswold-pharma",
+      "ticker": "COTS",
+      "name": "Cotswold Pharma PLC",
+      "sector": "Healthcare",
+      "archetype": "defensive",
+      "initialPrice": 85,
+      "weeklyDividend": 0.15,
+      "weeklyVolatilityPct": 3.1,
+      "beta": 0.48,
+      "baseBorrowRatePct": 1.5,
+      "squeezeRisk": "none",
+      "summary": "Defensive pharmaceutical group offering low-correlation ballast."
+    }
+  ],
+  "catalystPool": [
+    {
+      "id": "desk04-crowded-squeeze",
+      "targetArchetype": "crowded-short",
+      "headline": "Prime Desk Recall & Call Buying Surge",
+      "previewReport": "Stock loan utilisation crossed 95% with unusual short-dated call volume building for next week.",
+      "whyItMoved": "Forced buy-ins and gamma hedging triggered a violent short squeeze.",
+      "priceShockRangePct": [28, 55],
+      "borrowSpikeRangePct": [18, 35],
+      "isSqueeze": true,
+      "telegraphWeeks": 1
+    },
+    {
+      "id": "desk04-buyout-rumour",
+      "targetArchetype": "crowded-short",
+      "headline": "Private Equity Take-Private Approach",
+      "previewReport": "City advisers linked a Mayfair sponsor to a potential bid ahead of next week's board meeting.",
+      "whyItMoved": "Confirmed indicative offer sparked frantic short covering across the tape.",
+      "priceShockRangePct": [22, 42],
+      "borrowSpikeRangePct": [12, 25],
+      "isSqueeze": true,
+      "telegraphWeeks": 1
+    },
+    {
+      "id": "desk04-activist-short",
+      "targetArchetype": "overvalued-hype",
+      "headline": "Activist Short Dossier Pending",
+      "previewReport": "London forensic analysts circulated audit questions ahead of next week's earnings call.",
+      "whyItMoved": "Weak cash conversion and deferred revenue restatements drove institutional selling.",
+      "priceShockRangePct": [-28, -15],
+      "borrowSpikeRangePct": [6, 14],
+      "isSqueeze": false,
+      "telegraphWeeks": 1
+    },
+    {
+      "id": "desk04-cyclical-slowdown",
+      "targetArchetype": "cyclical",
+      "headline": "Order Book Contraction Flagged",
+      "previewReport": "PMI industrial components point to softer freight bookings next week.",
+      "whyItMoved": "Management cut second-half volume forecasts on sluggish European demand.",
+      "priceShockRangePct": [-18, -9],
+      "isSqueeze": false,
+      "telegraphWeeks": 1
+    },
+    {
+      "id": "desk04-cash-cow-dividend-raise",
+      "targetArchetype": "cash-cow",
+      "headline": "Capital Return Upgrade Expected",
+      "previewReport": "Balance sheet headroom points to a higher payout at next week's interims.",
+      "whyItMoved": "Dividend increase and clean cash flow outlook lifted shares steadily.",
+      "priceShockRangePct": [6, 12],
+      "isSqueeze": false,
+      "telegraphWeeks": 1
+    },
+    {
+      "id": "desk04-defensive-licensing",
+      "targetArchetype": "defensive",
+      "headline": "Phase III Readout Scheduled",
+      "previewReport": "Trial monitoring committee finalises efficacy readout next week.",
+      "whyItMoved": "Primary endpoint beat benchmark, cementing defensive earnings trajectory.",
+      "priceShockRangePct": [8, 16],
+      "isSqueeze": false,
+      "telegraphWeeks": 1
+    }
+  ],
+  "guaranteedCatalysts": [
+    {
+      "catalystId": "desk04-activist-short",
+      "windowWeeks": [3, 5]
+    },
+    {
+      "catalystId": "desk04-crowded-squeeze",
+      "windowWeeks": [7, 10]
+    }
+  ]
+}
