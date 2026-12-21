@@ -3,6 +3,7 @@ import {
   cashDebitPence,
   equityPence,
   estimateWeeklyCarry,
+  formatCurrencyPence,
   gmvPence,
   grossLeverage,
   initialMarginRequiredPence,
@@ -23,14 +24,19 @@ import {
 import {
   computeRunSummary,
   INITIAL_NAV_INDEX,
+  type RunGrade,
   type RunState,
+  type RunStatus,
   type RunSummary,
 } from '../domain/engine';
+import { getRegimeProfile } from '../domain/market';
 import type { PendingCatalyst } from '../domain/market/types';
-import type {
-  CompanyArchetype,
-  ScenarioPack,
-  SqueezeRisk,
+import {
+  MARKET_REGIMES,
+  type CompanyArchetype,
+  type MarketRegime,
+  type ScenarioPack,
+  type SqueezeRisk,
 } from '../domain/schema/scenarioPack';
 import {
   computePackStatuses,
@@ -45,6 +51,7 @@ export interface PortfolioMetricsViewModel {
   readonly lmvPence: number;
   readonly smvPence: number;
   readonly gmvPence: number;
+  readonly netUnrealizedPnlPence: number;
   readonly initialMarginRequiredPence: number;
   readonly maintenanceMarginRequiredPence: number;
   readonly marginCushionPct: number | null;
@@ -69,6 +76,7 @@ export interface PositionCardViewModel {
   readonly unrealizedPnlPct: number;
   readonly realizedPnlPence: number;
   readonly borrowRateAprPct: number;
+  readonly squeezeRisk: SqueezeRisk;
   readonly weeklyBorrowFeePence: number;
   readonly liquidationPricePence: number | null;
   readonly exDivNextWeek: boolean;
@@ -115,6 +123,8 @@ export type TradePreviewViewModel =
       readonly exDivThisTurn: boolean;
       readonly upcomingDividendCashFlowPence: number;
       readonly upcomingDividendCashFlowDeltaPence: number;
+      readonly liquidationPriceMovePct: number | null;
+      readonly notionalPence: number;
     })
   | {
       readonly ok: false;
@@ -124,7 +134,93 @@ export type TradePreviewViewModel =
       readonly exDivThisTurn: boolean;
       readonly upcomingDividendCashFlowPence: number;
       readonly upcomingDividendCashFlowDeltaPence: number;
+      readonly liquidationPriceMovePct: null;
+      readonly notionalPence: number;
     };
+
+export interface TradeSizingPresetsViewModel {
+  readonly ticker: string;
+  readonly side: 'long' | 'short';
+  readonly pricePence: number;
+  readonly currentShares: number;
+  readonly avgEntryPricePence: number;
+  readonly coverDeltaShares: number;
+  readonly maxShares: number;
+  readonly maxSafeShares: number;
+  readonly pct10Shares: number;
+  readonly pct25Shares: number;
+  readonly pct50Shares: number;
+  readonly basisLabel: string;
+}
+
+export type RiskNudgeId = 'first-short' | 'first-htb' | 'low-cushion';
+
+export interface RiskNudgeViewModel {
+  readonly id: RiskNudgeId;
+  readonly message: string;
+}
+
+export interface NavChartPointViewModel {
+  readonly week: number;
+  readonly navIndex: number;
+  readonly hurdleNavIndex: number;
+}
+
+export interface QuarterlyReviewViewModel {
+  readonly enabled: boolean;
+  readonly quarterNumber: number;
+  readonly nextReviewWeek: number | null;
+  readonly weeksLeft: number;
+  readonly trailingQuarterlyNavReturnPct: number;
+  readonly hurdlePct: number;
+  readonly gapToHurdlePct: number;
+  readonly progressPct: number;
+  readonly redemptionPctOnMiss: number;
+}
+
+export interface RegimeOddsItemViewModel {
+  readonly regime: MarketRegime;
+  readonly label: string;
+  readonly pct: number;
+  readonly isCurrent: boolean;
+}
+
+export interface DeskPerformanceViewModel {
+  readonly navSeries: readonly NavChartPointViewModel[];
+  readonly quarterlyReview: QuarterlyReviewViewModel;
+  readonly regimeOdds: readonly RegimeOddsItemViewModel[];
+}
+
+export interface ActiveRunCardViewModel {
+  readonly runId: string;
+  readonly packId: string;
+  readonly packTitle: string;
+  readonly currencySymbol: string;
+  readonly week: number;
+  readonly totalWeeks: number;
+  readonly equityPence: number;
+  readonly marginCushionPct: number | null;
+  readonly showMarginCushion: boolean;
+  readonly currentRegime: MarketRegime;
+  readonly currentRegimeLabel: string;
+  readonly navReturnPct: number;
+  readonly updatedAt: number;
+}
+
+export interface CompletedRunCardViewModel {
+  readonly runId: string;
+  readonly packId: string;
+  readonly packTitle: string;
+  readonly currencySymbol: string;
+  readonly status: RunStatus;
+  readonly grade: RunGrade;
+  readonly weeksCompleted: number;
+  readonly totalWeeks: number;
+  readonly totalReturnPct: number;
+  readonly finalAumPence: number;
+  readonly aumChangePct: number;
+  readonly updatedAt: number;
+}
 
 export function selectPortfolioMetrics(
   run: RunState,
@@ -133,6 +229,17 @@ export function selectPortfolioMetrics(
   const equity = equityPence(run.portfolio);
   const startAum = majorToPence(pack.rules.startingCash);
 
+  let netUnrealizedPnlPence = 0;
+  for (const [ticker, pos] of Object.entries(run.portfolio.positions)) {
+    if (pos.shares === 0) continue;
+    const price = run.portfolio.pricesPence[ticker] ?? 0;
+    const absShares = Math.abs(pos.shares);
+    netUnrealizedPnlPence +=
+      pos.shares > 0
+        ? absShares * (price - pos.avgEntryPricePence)
+        : absShares * (pos.avgEntryPricePence - price);
+  }
+
   return {
     equityPence: equity,
     cashPence: run.portfolio.cashPence,
@@ -140,6 +247,7 @@ export function selectPortfolioMetrics(
     lmvPence: lmvPence(run.portfolio),
     smvPence: smvPence(run.portfolio),
     gmvPence: gmvPence(run.portfolio),
+    netUnrealizedPnlPence: normalizeZero(netUnrealizedPnlPence),
     initialMarginRequiredPence: initialMarginRequiredPence(run.portfolio, pack),
     maintenanceMarginRequiredPence: maintenanceMarginRequiredPence(
       run.portfolio,
@@ -198,6 +306,7 @@ export function selectPositionCards(
       unrealizedPnlPct,
       realizedPnlPence: pos.realizedPnlPence,
       borrowRateAprPct: run.portfolio.borrowRatesAprPct[ticker] ?? 0,
+      squeezeRisk: company?.squeezeRisk ?? 'none',
       weeklyBorrowFeePence: carry.byTicker[ticker]?.borrowFeePence ?? 0,
       liquidationPricePence: singleStockLiquidationPrice(
         run.portfolio,
@@ -276,6 +385,11 @@ export function selectTradePreview(
   ticker: string,
   deltaShares: number,
 ): TradePreviewViewModel {
+  const pricePence = run.portfolio.pricesPence[ticker] ?? 0;
+  const notionalPence = normalizeZero(
+    Number.isFinite(deltaShares) ? Math.abs(deltaShares) * pricePence : 0,
+  );
+
   if (run.status !== 'active') {
     const baseline = previewTrade(run.portfolio, pack, {
       ticker,
@@ -289,6 +403,8 @@ export function selectTradePreview(
       exDivThisTurn: false,
       upcomingDividendCashFlowPence: 0,
       upcomingDividendCashFlowDeltaPence: 0,
+      liquidationPriceMovePct: null,
+      notionalPence,
     };
   }
 
@@ -311,10 +427,18 @@ export function selectTradePreview(
         currentShares * divPerSharePence,
       ),
       upcomingDividendCashFlowDeltaPence: 0,
+      liquidationPriceMovePct: null,
+      notionalPence,
     };
   }
 
   const postShares = preview.nextState.positions[ticker]?.shares ?? 0;
+  const liqPrice = preview.after.singleStockLiquidationPricePence;
+  const liquidationPriceMovePct =
+    liqPrice !== null && pricePence > 0
+      ? roundPct2(((liqPrice - pricePence) / pricePence) * 100)
+      : null;
+
   return {
     ...preview,
     exDivThisTurn,
@@ -322,7 +446,321 @@ export function selectTradePreview(
     upcomingDividendCashFlowDeltaPence: normalizeZero(
       deltaShares * divPerSharePence,
     ),
+    liquidationPriceMovePct,
+    notionalPence: preview.fill.notionalPence,
   };
+}
+
+/**
+ * Computes exact integer share presets for the What-If Trade Drawer without
+ * duplicating any accounting or margin math in React components.
+ */
+export function selectTradeSizingPresets(
+  run: RunState,
+  pack: ScenarioPack,
+  ticker: string,
+  side: 'long' | 'short',
+): TradeSizingPresetsViewModel {
+  const pricePence = run.portfolio.pricesPence[ticker] ?? 0;
+  const existing = run.portfolio.positions[ticker];
+  const currentShares = existing?.shares ?? 0;
+  const avgEntryPricePence = existing?.avgEntryPricePence ?? 0;
+  const coverDeltaShares = currentShares !== 0 ? -currentShares : 0;
+
+  if (run.status !== 'active' || pricePence <= 0) {
+    return {
+      ticker,
+      side,
+      pricePence,
+      currentShares,
+      avgEntryPricePence,
+      coverDeltaShares,
+      maxShares: 0,
+      maxSafeShares: 0,
+      pct10Shares: 0,
+      pct25Shares: 0,
+      pct50Shares: 0,
+      basisLabel: '% of remaining capacity',
+    };
+  }
+
+  const sign = side === 'long' ? 1 : -1;
+  const eq = Math.max(0, equityPence(run.portfolio));
+  const theoreticalUpper =
+    Math.ceil((eq * pack.mechanics.maxLeverage) / pricePence) +
+    Math.abs(currentShares) +
+    2;
+
+  const isTradeValid = (qty: number): boolean => {
+    if (qty <= 0) return false;
+    return previewTrade(run.portfolio, pack, {
+      ticker,
+      deltaShares: sign * qty,
+    }).ok;
+  };
+
+  // Binary search exact maxShares allowed by initial margin & maxLeverage
+  let lo = 0;
+  let hi = Math.max(0, theoreticalUpper);
+  while (lo < hi) {
+    const mid = Math.floor((lo + hi + 1) / 2);
+    if (isTradeValid(mid)) {
+      lo = mid;
+    } else {
+      hi = mid - 1;
+    }
+  }
+  const maxShares = lo;
+
+  // Binary search maxSafeShares keeping post-trade marginCushionPct >= 15% (or null)
+  const isTradeSafe = (qty: number): boolean => {
+    if (qty <= 0) return false;
+    const res = previewTrade(run.portfolio, pack, {
+      ticker,
+      deltaShares: sign * qty,
+    });
+    if (!res.ok) return false;
+    return (
+      res.after.marginCushionPct === null || res.after.marginCushionPct >= 15
+    );
+  };
+
+  let safeLo = 0;
+  let safeHi = maxShares;
+  while (safeLo < safeHi) {
+    const mid = Math.floor((safeLo + safeHi + 1) / 2);
+    if (isTradeSafe(mid)) {
+      safeLo = mid;
+    } else {
+      safeHi = mid - 1;
+    }
+  }
+  const maxSafeShares = safeLo;
+
+  const scalePreset = (fraction: number): number => {
+    if (maxShares <= 0) return 0;
+    return Math.min(maxShares, Math.max(1, Math.floor(maxShares * fraction)));
+  };
+
+  return {
+    ticker,
+    side,
+    pricePence,
+    currentShares,
+    avgEntryPricePence,
+    coverDeltaShares,
+    maxShares,
+    maxSafeShares,
+    pct10Shares: scalePreset(0.1),
+    pct25Shares: scalePreset(0.25),
+    pct50Shares: scalePreset(0.5),
+    basisLabel: '% of remaining capacity',
+  };
+}
+
+/**
+ * Selects the single highest-priority Risk Officer nudge for the Trade Drawer,
+ * respecting `profile.settings.riskNudgesEnabled` and `profile.dismissedNudges`.
+ */
+export function selectRiskOfficerNudge(
+  run: RunState,
+  pack: ScenarioPack,
+  profile: PlayerProfile,
+  ticker: string,
+  side: 'long' | 'short',
+  preview: TradePreviewViewModel,
+): RiskNudgeViewModel | null {
+  if (!profile.settings.riskNudgesEnabled) {
+    return null;
+  }
+
+  const dismissed = new Set(profile.dismissedNudges);
+
+  if (
+    preview.ok &&
+    pack.uiUnlocks.showMarginCushion &&
+    preview.after.marginCushionPct !== null &&
+    preview.after.marginCushionPct < 10 &&
+    !dismissed.has('low-cushion')
+  ) {
+    return {
+      id: 'low-cushion',
+      message: `Post-trade margin cushion drops to ${roundPct2(preview.after.marginCushionPct)}%. An adverse weekly move could trigger forced partial liquidation.`,
+    };
+  }
+
+  const borrowRate = run.portfolio.borrowRatesAprPct[ticker] ?? 0;
+  if (
+    side === 'short' &&
+    pack.mechanics.allowShorting &&
+    pack.mechanics.enableBorrowFees &&
+    borrowRate >= 20 &&
+    !dismissed.has('first-htb')
+  ) {
+    const projectedCarry = preview.ok
+      ? Math.max(0, preview.after.weeklyCarryPence - preview.before.weeklyCarryPence)
+      : 0;
+    const carryText =
+      projectedCarry > 0
+        ? ` (~${formatCurrencyPence(projectedCarry, pack.rules.currencySymbol)}/wk incremental carry)`
+        : '';
+    return {
+      id: 'first-htb',
+      message: `Hard-to-borrow stock (${borrowRate.toFixed(0)}% APR): shorting ${ticker} adds ongoing borrow drag${carryText} and carries elevated squeeze risk.`,
+    };
+  }
+
+  if (
+    side === 'short' &&
+    pack.mechanics.allowShorting &&
+    !dismissed.has('first-short')
+  ) {
+    return {
+      id: 'first-short',
+      message: `Shorting sells borrowed shares into cash; profits rise when ${ticker} falls, while upside price moves create uncapped mark-to-market losses.`,
+    };
+  }
+
+  return null;
+}
+
+export function selectDeskPerformance(
+  run: RunState,
+  pack: ScenarioPack,
+): DeskPerformanceViewModel {
+  const navSeries: NavChartPointViewModel[] = run.navHistory.map(
+    (navIndex, idx) => {
+      const hurdleNavIndex =
+        pack.rules.quarterlyHurdlePct > 0
+          ? INITIAL_NAV_INDEX *
+            Math.pow(1 + pack.rules.quarterlyHurdlePct / 100, idx / 13)
+          : INITIAL_NAV_INDEX;
+      return {
+        week: idx,
+        navIndex: roundPct2(navIndex),
+        hurdleNavIndex: roundPct2(hurdleNavIndex),
+      };
+    },
+  );
+
+  const reviewEnabled =
+    pack.uiUnlocks.showRedemptionTracker && pack.mechanics.enableRedemptions;
+  const currentQuarterIndex = Math.floor(run.weeksCompleted / 13);
+  const candidateReviewWeek = (currentQuarterIndex + 1) * 13;
+  const nextReviewWeek =
+    candidateReviewWeek <= pack.rules.totalWeeks ? candidateReviewWeek : null;
+  const weeksLeft =
+    nextReviewWeek !== null
+      ? Math.max(0, nextReviewWeek - run.weeksCompleted)
+      : 0;
+  const trailingQuarterlyNavReturnPct =
+    run.quarterStartNavIndex > 0
+      ? roundPct2(
+          ((run.navIndex - run.quarterStartNavIndex) /
+            run.quarterStartNavIndex) *
+            100,
+        )
+      : 0;
+  const hurdlePct = pack.rules.quarterlyHurdlePct;
+  const gapToHurdlePct = roundPct2(
+    Math.max(0, hurdlePct - trailingQuarterlyNavReturnPct),
+  );
+  const progressPct =
+    hurdlePct > 0
+      ? Math.max(
+          0,
+          Math.min(100, (trailingQuarterlyNavReturnPct / hurdlePct) * 100),
+        )
+      : trailingQuarterlyNavReturnPct >= 0
+        ? 100
+        : 0;
+
+  const rawWeights = pack.marketModel.regimeWeights;
+  const effectiveWeights: Record<MarketRegime, number> = {
+    grindUp: rawWeights.grindUp,
+    chop: rawWeights.chop,
+    riskOff: rawWeights.riskOff,
+    squeezeMania: pack.mechanics.enableSqueezes ? rawWeights.squeezeMania : 0,
+  };
+  const weightSum = MARKET_REGIMES.reduce(
+    (acc, r) => acc + effectiveWeights[r],
+    0,
+  );
+  const regimeOdds: RegimeOddsItemViewModel[] = MARKET_REGIMES.map((regime) => {
+    const pct =
+      weightSum > 0 ? Math.round((effectiveWeights[regime] / weightSum) * 100) : 0;
+    return {
+      regime,
+      label: getRegimeProfile(regime).label,
+      pct,
+      isCurrent: run.currentRegime === regime,
+    };
+  });
+
+  return {
+    navSeries,
+    quarterlyReview: {
+      enabled: reviewEnabled,
+      quarterNumber: currentQuarterIndex + 1,
+      nextReviewWeek,
+      weeksLeft,
+      trailingQuarterlyNavReturnPct,
+      hurdlePct,
+      gapToHurdlePct,
+      progressPct: roundPct2(progressPct),
+      redemptionPctOnMiss: pack.rules.redemptionPctOnMiss,
+    },
+    regimeOdds,
+  };
+}
+
+export function selectActiveRunCards(
+  activeRuns: readonly StoredRun[],
+): readonly ActiveRunCardViewModel[] {
+  return activeRuns.map((stored) => {
+    const { state, packSnapshot } = stored;
+    const eq = equityPence(state.portfolio);
+    const cushion = marginCushionPct(state.portfolio, packSnapshot);
+    return {
+      runId: stored.runId,
+      packId: stored.packId,
+      packTitle: packSnapshot.title,
+      currencySymbol: packSnapshot.rules.currencySymbol,
+      week: state.week,
+      totalWeeks: packSnapshot.rules.totalWeeks,
+      equityPence: eq,
+      marginCushionPct: cushion !== null ? roundPct2(cushion) : null,
+      showMarginCushion: packSnapshot.uiUnlocks.showMarginCushion,
+      currentRegime: state.currentRegime,
+      currentRegimeLabel: getRegimeProfile(state.currentRegime).label,
+      navReturnPct: roundPct2(
+        ((state.navIndex - INITIAL_NAV_INDEX) / INITIAL_NAV_INDEX) * 100,
+      ),
+      updatedAt: stored.updatedAt,
+    };
+  });
+}
+
+export function selectCompletedRunCards(
+  completedRuns: readonly StoredRun[],
+): readonly CompletedRunCardViewModel[] {
+  return completedRuns.map((stored) => {
+    const summary = computeRunSummary(stored.state, stored.packSnapshot);
+    return {
+      runId: stored.runId,
+      packId: stored.packId,
+      packTitle: stored.packSnapshot.title,
+      currencySymbol: stored.packSnapshot.rules.currencySymbol,
+      status: summary.status,
+      grade: summary.grade,
+      weeksCompleted: summary.weeksCompleted,
+      totalWeeks: summary.totalWeeks,
+      totalReturnPct: summary.totalReturnPct,
+      finalAumPence: summary.finalAumPence,
+      aumChangePct: summary.aumChangePct,
+      updatedAt: stored.updatedAt,
+    };
+  });
 }
 
 export function selectCurrentSummary(
@@ -398,13 +836,12 @@ export function selectTurnWarnings(
       }
       const totalOutflowPence =
         Math.abs(pos.shares) * divInfo.upcomingDividendPence;
-      const pounds = (totalOutflowPence / 100).toFixed(2);
       warnings.push({
         code: 'EX_DIV_SHORT_OBLIGATION',
         severity: 'caution',
         ticker,
         title: `Short Ex-Dividend Obligation: ${ticker}`,
-        message: `Holding ${Math.abs(pos.shares)} short shares through ex-div will deduct ${pack.rules.currencySymbol}${pounds} from cash.`,
+        message: `Holding ${Math.abs(pos.shares)} short shares through ex-div will deduct ${formatCurrencyPence(totalOutflowPence, pack.rules.currencySymbol)} from cash.`,
       });
     }
   }

@@ -104,6 +104,7 @@ export interface RunState {
   readonly cumulativeDividendsPaidPence: number;
   readonly totalRedemptionsPence: number;
   readonly totalInflowsPence: number;
+  readonly liquidationCount?: number;
   readonly lastWeekReport: WeekReport | null;
 }
 
@@ -128,5 +129,6 @@ export interface RunSummary {
   readonly avgQuarterlyReturnPct: number;
   readonly maxDrawdownPct: number;
   readonly sharpeLikeScore: number | null;
+  readonly liquidationCount: number;
   readonly grade: RunGrade;
 }

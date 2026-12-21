@@ -90,6 +90,7 @@ export interface GameStoreState {
   removeCustomPack: (packId: string) => Promise<void>;
   dismissNudge: (nudgeId: string) => Promise<void>;
   updateSettings: (partial: Partial<PlayerSettings>) => Promise<void>;
+  clearError: () => void;
 }
 
 function generateRunId(packId: string): string {
@@ -560,6 +561,10 @@ export function createGameStore(database: MarkToMarketDB = defaultDb) {
           const message = toErrorMessage(err, 'Failed to update settings.');
           set({ error: message });
         }
+      },
+
+      clearError: () => {
+        set({ error: null });
       },
     };
   });

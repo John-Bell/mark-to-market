@@ -130,6 +130,8 @@ export function computeRunSummary(
     avgQuarterlyReturnPct: roundPct2(avgQuarterlyReturnPct),
     maxDrawdownPct: roundPct2(state.maxDrawdownPct),
     sharpeLikeScore: computeSharpeLikeScore(state.navHistory),
+    liquidationCount:
+      state.liquidationCount ?? state.lastWeekReport?.liquidations.length ?? 0,
     grade: computeGrade(state, totalReturnPct, targetReturnPct),
   };
 }

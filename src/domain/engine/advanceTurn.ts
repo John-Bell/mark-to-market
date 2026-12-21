@@ -277,6 +277,7 @@ export function advanceTurn(
       cumulativeDividendsPaidPence,
       totalRedemptionsPence,
       totalInflowsPence,
+      liquidationCount: (state.liquidationCount ?? 0) + allLiquidations.length,
       lastWeekReport: report,
     };
 

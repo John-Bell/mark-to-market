@@ -114,6 +114,7 @@ export function createRun(
     cumulativeDividendsPaidPence: 0,
     totalRedemptionsPence: 0,
     totalInflowsPence: 0,
+    liquidationCount: 0,
     lastWeekReport: null,
   };
 }

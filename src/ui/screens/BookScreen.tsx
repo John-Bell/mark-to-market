@@ -1,0 +1,311 @@
+import type { ScenarioPack } from '../../domain/schema/scenarioPack';
+import type {
+  PortfolioMetricsViewModel,
+  PositionCardViewModel,
+} from '../../store/selectors';
+import {
+  formatLeverage,
+  formatMoney,
+  formatMoneyCompact,
+  formatPercent,
+  formatShares,
+} from '../format';
+import { ChevronDownIcon } from '../components/Icons';
+
+interface BookScreenProps {
+  readonly metrics: PortfolioMetricsViewModel;
+  readonly positions: readonly PositionCardViewModel[];
+  readonly pack: ScenarioPack;
+  readonly onSelectTicker: (ticker: string) => void;
+  readonly onGoToMarket: () => void;
+}
+
+export function BookScreen({
+  metrics,
+  positions,
+  pack,
+  onSelectTicker,
+  onGoToMarket,
+}: BookScreenProps) {
+  const sym = pack.rules.currencySymbol;
+  const carryActive =
+    pack.mechanics.enableBorrowFees || pack.mechanics.marginInterestAprPct > 0;
+  const carryCost = metrics.weeklyCarry.totalCarryCostPence;
+
+  return (
+    <main className="flex-1 px-page-margin pt-gutter-lg pb-tabbar-safe flex flex-col gap-gutter-lg">
+      {/* Compact 3-Stat Strip */}
+      <section
+        aria-label="Book Summary"
+        className="grid grid-cols-3 gap-gutter-sm bg-surface border border-outline rounded-md p-gutter-md"
+      >
+        <div className="flex flex-col gap-gutter-xs min-w-0">
+          <span className="font-sans text-label-sm text-on-surface-variant">
+            Gross Exposure
+          </span>
+          <span className="font-mono text-mono-md text-on-surface tabular-nums truncate">
+            {formatMoneyCompact(metrics.gmvPence, sym)} (
+            {formatLeverage(metrics.grossLeverage)})
+          </span>
+        </div>
+
+        <div className="flex flex-col gap-gutter-xs border-x border-outline px-gutter-sm min-w-0">
+          <span className="font-sans text-label-sm text-on-surface-variant">
+            Weekly Carry
+          </span>
+          <span
+            className={`font-mono text-mono-md tabular-nums truncate ${
+              !carryActive
+                ? 'text-on-surface-muted'
+                : carryCost > 0
+                  ? 'text-danger'
+                  : 'text-on-surface'
+            }`}
+          >
+            {!carryActive
+              ? 'None'
+              : carryCost > 0
+                ? formatMoney(-carryCost, sym, { decimals: 0 })
+                : formatMoney(0, sym, { decimals: 0 })}
+          </span>
+        </div>
+
+        <div className="flex flex-col gap-gutter-xs text-right min-w-0">
+          <span className="font-sans text-label-sm text-on-surface-variant">
+            Cash Debit
+          </span>
+          <span className="font-mono text-mono-md text-on-surface tabular-nums truncate">
+            {formatMoneyCompact(metrics.cashDebitPence, sym)}
+          </span>
+        </div>
+      </section>
+
+      {/* Open Positions */}
+      <section aria-label="Open Positions" className="flex flex-col gap-gutter-md">
+        <div className="flex items-center justify-between gap-gutter-sm">
+          <h1 className="font-sans text-title-md font-semibold text-on-background">
+            Open Positions ({positions.length})
+          </h1>
+          {positions.length > 0 && (
+            <span
+              className={`font-mono text-mono-sm tabular-nums ${
+                metrics.netUnrealizedPnlPence >= 0
+                  ? 'text-profit'
+                  : 'text-danger'
+              }`}
+            >
+              Net P&amp;L{' '}
+              {formatMoney(metrics.netUnrealizedPnlPence, sym, {
+                decimals: 0,
+                signed: true,
+              })}
+            </span>
+          )}
+        </div>
+
+        {positions.length === 0 ? (
+          <div className="bg-surface border border-outline rounded-md p-gutter-xl flex flex-col items-center text-center gap-gutter-md">
+            <div className="flex flex-col gap-gutter-xs">
+              <h2 className="font-sans text-headline-md font-semibold text-on-surface">
+                Book is Flat
+              </h2>
+              <p className="font-body text-body-md text-on-surface-variant max-w-xs">
+                All capital sits in cash with zero market exposure. Review the Market tape to size your first position.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onGoToMarket}
+              className="inline-flex items-center justify-center min-h-[44px] px-gutter-lg rounded-full bg-primary text-on-primary font-sans text-label-md font-semibold hover:opacity-90"
+            >
+              Browse Market →
+            </button>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-gutter-md">
+            {positions.map((pos) => {
+              const isShort = pos.side === 'short';
+              const isProfit = pos.unrealizedPnlPence >= 0;
+              const showHtb =
+                isShort &&
+                pack.uiUnlocks.showBorrowBadges &&
+                pack.mechanics.enableBorrowFees &&
+                pos.borrowRateAprPct >= 15;
+              const showSqueezeRisk =
+                isShort &&
+                pack.mechanics.enableSqueezes &&
+                (pos.squeezeRisk === 'high' ||
+                  pos.pendingCatalysts.some((c) => c.isSqueeze));
+              const showExDiv =
+                pack.mechanics.enableDividends &&
+                pos.exDivNextWeek &&
+                pos.upcomingDividendPence > 0;
+              const primaryCatalyst = pos.pendingCatalysts[0];
+
+              return (
+                <button
+                  key={pos.ticker}
+                  type="button"
+                  onClick={() => onSelectTicker(pos.ticker)}
+                  data-position-side={pos.side}
+                  className={`w-full text-left bg-surface border border-outline border-l-4 ${
+                    isShort ? 'border-l-short' : 'border-l-long'
+                  } rounded-md p-gutter-lg flex flex-col gap-gutter-sm hover:border-outline-variant transition-colors duration-100 ease-out`}
+                >
+                  <header className="flex items-start justify-between gap-gutter-sm">
+                    <div className="flex flex-col gap-gutter-xs min-w-0 flex-1">
+                      <div className="flex items-center gap-gutter-sm min-w-0">
+                        <span
+                          className={`px-gutter-sm py-gutter-xs rounded-sm font-sans text-label-sm font-semibold shrink-0 ${
+                            isShort
+                              ? 'bg-short-container text-on-short-container'
+                              : 'bg-long-container text-on-long-container'
+                          }`}
+                        >
+                          {isShort ? 'SHORT' : 'LONG'}
+                        </span>
+                        <span className="font-mono text-mono-md font-semibold text-on-surface shrink-0">
+                          {pos.ticker}
+                        </span>
+                        <span className="font-sans text-title-md text-on-surface-variant truncate">
+                          {pos.name}
+                        </span>
+                      </div>
+
+                      <span className="font-mono text-mono-sm text-on-surface-variant tabular-nums">
+                        Gross {formatMoneyCompact(pos.marketValuePence, sym)} ·{' '}
+                        {formatShares(pos.absShares)} sh @{' '}
+                        {formatMoney(pos.currentPricePence, sym, {
+                          decimals: 2,
+                        })}
+                      </span>
+                    </div>
+
+                    <div
+                      className={`font-mono text-mono-md tabular-nums text-right shrink-0 ${
+                        isProfit ? 'text-profit' : 'text-danger'
+                      }`}
+                    >
+                      <div>
+                        {formatMoney(pos.unrealizedPnlPence, sym, {
+                          decimals: 0,
+                          signed: true,
+                        })}
+                      </div>
+                      <div className="text-mono-sm">
+                        ({formatPercent(pos.unrealizedPnlPct, { signed: true })})
+                      </div>
+                    </div>
+                  </header>
+
+                  {(showHtb || showSqueezeRisk || showExDiv || primaryCatalyst) && (
+                    <div className="flex flex-wrap items-center gap-gutter-xs">
+                      {showHtb && (
+                        <span className="inline-flex items-center px-gutter-sm py-gutter-xs rounded-sm bg-caution-container text-on-caution-container font-sans text-label-sm font-semibold tabular-nums">
+                          HTB {pos.borrowRateAprPct.toFixed(0)}%
+                        </span>
+                      )}
+                      {showSqueezeRisk && (
+                        <span className="inline-flex items-center px-gutter-sm py-gutter-xs rounded-sm border border-danger text-danger bg-danger-container font-sans text-label-sm font-semibold">
+                          Squeeze Risk
+                        </span>
+                      )}
+                      {showExDiv && (
+                        <span className="inline-flex items-center px-gutter-sm py-gutter-xs rounded-sm bg-surface-elevated border border-outline text-on-surface-variant font-sans text-label-sm font-semibold">
+                          Ex-Div This Turn
+                        </span>
+                      )}
+                      {primaryCatalyst && (
+                        <span className="inline-flex items-center px-gutter-sm py-gutter-xs rounded-sm bg-caution-container text-on-caution-container font-sans text-label-sm font-semibold tabular-nums">
+                          {primaryCatalyst.isSqueeze
+                            ? `Squeeze Alert Wk ${primaryCatalyst.fireWeek}`
+                            : `Catalyst Wk ${primaryCatalyst.fireWeek}`}
+                        </span>
+                      )}
+                    </div>
+                  )}
+
+                  {primaryCatalyst && (
+                    <p className="font-body text-body-sm text-caution line-clamp-1">
+                      {primaryCatalyst.previewReport}
+                    </p>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {/* Collapsible Free Cash & Collateral Summary */}
+      <section aria-label="Collateral Summary">
+        <details className="bg-surface border border-outline rounded-md group">
+          <summary className="flex items-center justify-between min-h-[44px] px-gutter-lg py-gutter-md cursor-pointer list-none">
+            <span className="font-sans text-label-md font-semibold text-on-surface">
+              Free Cash &amp; Collateral Summary
+            </span>
+            <ChevronDownIcon
+              size={18}
+              className="text-on-surface-variant group-open:rotate-180 transition-transform duration-100 ease-out"
+            />
+          </summary>
+
+          <dl className="px-gutter-lg pb-gutter-lg pt-gutter-sm border-t border-outline grid grid-cols-2 gap-y-gutter-sm gap-x-gutter-sm">
+            <dt className="font-body text-body-sm text-on-surface-variant">
+              Ledger Cash
+            </dt>
+            <dd className="font-mono text-mono-sm text-on-surface text-right tabular-nums">
+              {formatMoney(metrics.cashPence, sym, { decimals: 2 })}
+            </dd>
+
+            <dt className="font-body text-body-sm text-on-surface-variant">
+              Long Market Value (LMV)
+            </dt>
+            <dd className="font-mono text-mono-sm text-on-surface text-right tabular-nums">
+              {formatMoney(metrics.lmvPence, sym, { decimals: 2 })}
+            </dd>
+
+            <dt className="font-body text-body-sm text-on-surface-variant">
+              Short Market Value (SMV)
+            </dt>
+            <dd className="font-mono text-mono-sm text-on-surface text-right tabular-nums">
+              {formatMoney(metrics.smvPence, sym, { decimals: 2 })}
+            </dd>
+
+            <dt className="font-body text-body-sm text-on-surface-variant">
+              Cash Debit
+            </dt>
+            <dd className="font-mono text-mono-sm text-on-surface text-right tabular-nums">
+              {formatMoney(metrics.cashDebitPence, sym, { decimals: 2 })}
+            </dd>
+
+            <dt className="font-body text-body-sm text-on-surface-variant">
+              Net Equity
+            </dt>
+            <dd className="font-mono text-mono-sm text-on-surface text-right tabular-nums font-semibold">
+              {formatMoney(metrics.equityPence, sym, { decimals: 2 })}
+            </dd>
+
+            <dt className="font-body text-body-sm text-on-surface-variant">
+              Initial Margin Req.
+            </dt>
+            <dd className="font-mono text-mono-sm text-on-surface text-right tabular-nums">
+              {formatMoney(metrics.initialMarginRequiredPence, sym, {
+                decimals: 2,
+              })}
+            </dd>
+
+            <dt className="font-body text-body-sm text-on-surface-variant">
+              Maintenance Margin Req.
+            </dt>
+            <dd className="font-mono text-mono-sm text-on-surface text-right tabular-nums">
+              {formatMoney(metrics.maintenanceMarginRequiredPence, sym, {
+                decimals: 2,
+              })}
+            </dd>
+          </dl>
+        </details>
+      </section>
+    </main>
+  );
+}
