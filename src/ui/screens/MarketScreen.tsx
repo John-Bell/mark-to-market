@@ -43,8 +43,8 @@ export function MarketScreen({
       ? 'all'
       : filter;
 
-  const filteredRows = rows.filter((row) => {
-    switch (activeFilter) {
+  const matchesFilter = (row: MarketRowViewModel, target: MarketFilter): boolean => {
+    switch (target) {
       case 'all':
         return true;
       case 'htb':
@@ -58,16 +58,28 @@ export function MarketScreen({
       case 'events':
         return row.pendingCatalysts.length > 0;
     }
-  });
+  };
+
+  const htbCount = showHtbFilter
+    ? rows.filter((row) => matchesFilter(row, 'htb')).length
+    : 0;
+  const dividendsCount = showDividendsFilter
+    ? rows.filter((row) => matchesFilter(row, 'dividends')).length
+    : 0;
+  const eventsCount = showEventsFilter
+    ? rows.filter((row) => matchesFilter(row, 'events')).length
+    : 0;
+
+  const filteredRows = rows.filter((row) => matchesFilter(row, activeFilter));
 
   const regimeContainerClass =
     regimeMeta.tone === 'caution'
-      ? 'bg-caution-container text-on-caution-container'
+      ? 'bg-caution-container border-caution/30 text-on-caution-container'
       : regimeMeta.tone === 'danger'
-        ? 'bg-danger-container text-on-danger-container'
+        ? 'bg-danger-container border-danger/30 text-on-danger-container'
         : regimeMeta.tone === 'long'
-          ? 'bg-long-container text-on-long-container'
-          : 'bg-surface border border-outline text-on-surface-variant';
+          ? 'bg-long-container border-long/30 text-on-long-container'
+          : 'bg-surface border-outline text-on-surface-variant';
 
   const regimeDotClass =
     regimeMeta.tone === 'caution'
@@ -83,10 +95,10 @@ export function MarketScreen({
       {/* Regime Banner Chip */}
       {pack.uiUnlocks.showRegimeBanner && (
         <div
-          className={`flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-md border border-outline ${regimeContainerClass}`}
+          className={`flex items-start gap-gutter-sm px-gutter-md py-gutter-sm rounded-md border ${regimeContainerClass}`}
         >
           <span
-            className={`w-2 h-2 rounded-full shrink-0 ${regimeDotClass}`}
+            className={`w-2 h-2 mt-[3px] rounded-full shrink-0 ${regimeDotClass}`}
             aria-hidden="true"
           />
           <span className="font-sans text-label-sm font-semibold">
@@ -127,7 +139,7 @@ export function MarketScreen({
                 : 'bg-surface border border-outline text-on-surface-variant hover:text-on-surface'
             }`}
           >
-            HTB / Squeeze
+            {htbCount > 0 ? `HTB / Squeeze (${htbCount})` : 'HTB / Squeeze'}
           </button>
         )}
 
@@ -143,7 +155,7 @@ export function MarketScreen({
                 : 'bg-surface border border-outline text-on-surface-variant hover:text-on-surface'
             }`}
           >
-            Dividends
+            {dividendsCount > 0 ? `Dividends (${dividendsCount})` : 'Dividends'}
           </button>
         )}
 
@@ -153,13 +165,19 @@ export function MarketScreen({
             role="tab"
             aria-selected={activeFilter === 'events'}
             onClick={() => setFilter('events')}
-            className={`min-h-[44px] px-gutter-md rounded-full font-sans text-label-sm font-semibold shrink-0 transition-colors duration-100 ease-out ${
+            className={`inline-flex items-center gap-1.5 min-h-[44px] px-gutter-md rounded-full font-sans text-label-sm font-semibold shrink-0 transition-colors duration-100 ease-out ${
               activeFilter === 'events'
                 ? 'bg-primary text-on-primary'
                 : 'bg-surface border border-outline text-on-surface-variant hover:text-on-surface'
             }`}
           >
-            Events
+            {eventsCount > 0 && activeFilter !== 'events' && (
+              <span
+                className="w-1.5 h-1.5 rounded-full bg-caution shrink-0"
+                aria-hidden="true"
+              />
+            )}
+            <span>{eventsCount > 0 ? `Events (${eventsCount})` : 'Events'}</span>
           </button>
         )}
       </div>
@@ -280,11 +298,8 @@ export function MarketScreen({
                   </div>
 
                   <div className="flex items-center gap-gutter-sm shrink-0">
-                    <Sparkline
-                      values={row.priceHistoryPence}
-                      direction={changeDir}
-                    />
-                    <div className="flex flex-col items-end gap-gutter-xs min-w-[68px]">
+                    <Sparkline values={row.priceHistoryPence} />
+                    <div className="flex flex-col items-end gap-gutter-xs min-w-[80px]">
                       <span className="font-mono text-mono-md text-on-surface tabular-nums">
                         {formatMoney(row.currentPricePence, sym, { decimals: 2 })}
                       </span>

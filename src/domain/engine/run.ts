@@ -80,6 +80,7 @@ export function createRun(
     seed,
     pack,
     portfolio.pricesPence,
+    initialRegime.regime,
   );
 
   const dividendSchedule = getDividendScheduleSnapshot(pack, 1);

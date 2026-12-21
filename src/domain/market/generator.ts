@@ -62,14 +62,45 @@ function roundToTenth(value: number): number {
 /**
  * Deterministically generates `INITIAL_HISTORY_PRIOR_WEEKS` (7) prior weekly prices
  * ending strictly at each company's Week-1 `initialPricePence` (8 points total),
+ * shaped by a shared weekly market factor coherent with `initialRegime`,
  * using a derived local Mulberry32 sub-seed so the main gameplay RNG stream is untouched.
  */
 export function generateInitialPriceHistory(
   seed: string | number,
   pack: ScenarioPack,
   initialPricesPence: Readonly<Record<string, number>>,
+  initialRegime: MarketRegime = 'chop',
 ): Record<string, readonly number[]> {
   let historyRng = createRng(`${String(seed)}::pre-week-1-history`);
+  const profile = getRegimeProfile(initialRegime);
+
+  // Pre-draw shared weekly market factors for the 7 prior steps (index 0 = oldest, 6 = Week 0 -> Week 1)
+  const weeklyMarketFactorsPct = new Array<number>(INITIAL_HISTORY_PRIOR_WEEKS);
+  for (let step = 0; step < INITIAL_HISTORY_PRIOR_WEEKS; step += 1) {
+    const zDraw = nextStandardNormal(historyRng);
+    historyRng = zDraw.nextRng;
+    const z = clamp(zDraw.value, -2.2, 2.2);
+
+    if (step === INITIAL_HISTORY_PRIOR_WEEKS - 1) {
+      // Final pre-Week-1 step reflects the active opening regime so the Week-1 tape matches the banner
+      if (initialRegime === 'riskOff') {
+        weeklyMarketFactorsPct[step] =
+          profile.marketDriftPct * 1.4 - Math.abs(z) * (profile.marketVolPct * 0.55);
+      } else if (initialRegime === 'grindUp') {
+        weeklyMarketFactorsPct[step] =
+          profile.marketDriftPct * 1.6 + Math.abs(z) * (profile.marketVolPct * 0.55);
+      } else if (initialRegime === 'squeezeMania') {
+        weeklyMarketFactorsPct[step] =
+          profile.marketDriftPct * 1.4 + Math.abs(z) * (profile.marketVolPct * 0.45);
+      } else {
+        weeklyMarketFactorsPct[step] = z * (profile.marketVolPct * 0.65);
+      }
+    } else {
+      weeklyMarketFactorsPct[step] =
+        profile.marketDriftPct + z * (profile.marketVolPct * 0.75);
+    }
+  }
+
   const priceHistoryPence: Record<string, readonly number[]> = {};
 
   for (const company of pack.companies) {
@@ -84,16 +115,37 @@ export function generateInitialPriceHistory(
     );
     const volPct = Math.max(0, company.weeklyVolatilityPct);
     const moveCapPct = Math.min(22, Math.max(10, volPct * 2.2));
+    const baseDrift = ARCHETYPE_WEEKLY_DRIFT_PCT[company.archetype];
 
     const series = new Array<number>(INITIAL_HISTORY_PRIOR_WEEKS + 1);
     let curr = initialPrice;
     series[INITIAL_HISTORY_PRIOR_WEEKS] = curr;
 
     for (let i = INITIAL_HISTORY_PRIOR_WEEKS - 1; i >= 0; i -= 1) {
+      if (volPct === 0 && company.beta === 0) {
+        series[i] = curr;
+        continue;
+      }
+
       const zDraw = nextStandardNormal(historyRng);
       historyRng = zDraw.nextRng;
       const z = clamp(zDraw.value, -2.5, 2.5);
-      const rPct = clamp(z * volPct, -moveCapPct, moveCapPct);
+
+      const isFinalStep = i === INITIAL_HISTORY_PRIOR_WEEKS - 1;
+      const idioScale = isFinalStep ? 0.5 : 0.75;
+      const squeezeBiasPct =
+        isFinalStep &&
+        initialRegime === 'squeezeMania' &&
+        (company.archetype === 'crowded-short' || company.squeezeRisk === 'high')
+          ? 2.2
+          : 0;
+
+      const rawReturnPct =
+        baseDrift +
+        company.beta * weeklyMarketFactorsPct[i]! +
+        z * (volPct * idioScale) +
+        squeezeBiasPct;
+      const rPct = clamp(rawReturnPct, -moveCapPct, moveCapPct);
       const r = rPct / 100;
       const prev = clamp(
         roundPence(curr / (1 + r)),

@@ -4,6 +4,7 @@ import { createInitialPortfolio, majorToPence } from '../accounting';
 import { createRng } from '../rng';
 import {
   MIN_PRICE_PENCE,
+  generateInitialPriceHistory,
   generateMarketTick,
   getDividendCadenceWeeks,
   getDividendScheduleSnapshot,
@@ -330,6 +331,48 @@ describe('Procedural Market & Catalyst Engine', () => {
 
       // Multiple distinct ex-div weeks in Q1 (staggered rather than all on week 1)
       expect(exDivWeeksSeen.size).toBeGreaterThanOrEqual(4);
+    });
+
+    it('aligns pre-Week-1 initial price history with the opening market regime while ending at initial prices', () => {
+      const desk01 = getPackById('desk01-going-short')!;
+      const initialPrices = createInitialPortfolio(desk01).pricesPence;
+
+      let riskOffTotalReturnPct = 0;
+      let grindUpTotalReturnPct = 0;
+      const sampleSeeds = 25;
+
+      for (let i = 0; i < sampleSeeds; i += 1) {
+        const riskOffHist = generateInitialPriceHistory(
+          `regime-hist-${i}`,
+          desk01,
+          initialPrices,
+          'riskOff',
+        );
+        const grindUpHist = generateInitialPriceHistory(
+          `regime-hist-${i}`,
+          desk01,
+          initialPrices,
+          'grindUp',
+        );
+
+        for (const company of desk01.companies) {
+          const ro = riskOffHist[company.ticker]!;
+          const gu = grindUpHist[company.ticker]!;
+          expect(ro[ro.length - 1]).toBe(initialPrices[company.ticker]);
+          expect(gu[gu.length - 1]).toBe(initialPrices[company.ticker]);
+
+          riskOffTotalReturnPct +=
+            ((ro[ro.length - 1]! - ro[ro.length - 2]!) / ro[ro.length - 2]!) *
+            100;
+          grindUpTotalReturnPct +=
+            ((gu[gu.length - 1]! - gu[gu.length - 2]!) / gu[gu.length - 2]!) *
+            100;
+        }
+      }
+
+      const denom = sampleSeeds * desk01.companies.length;
+      expect(riskOffTotalReturnPct / denom).toBeLessThan(-1.0);
+      expect(grindUpTotalReturnPct / denom).toBeGreaterThan(0.5);
     });
   });
 });
