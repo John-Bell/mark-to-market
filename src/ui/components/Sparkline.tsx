@@ -1,17 +1,24 @@
+import type { ChangeDirection } from '../format';
+
 interface SparklineProps {
   readonly values: readonly number[];
-  readonly positive: boolean;
+  readonly direction: ChangeDirection;
   readonly width?: number;
   readonly height?: number;
 }
 
 export function Sparkline({
   values,
-  positive,
+  direction,
   width = 52,
   height = 24,
 }: SparklineProps) {
-  const stroke = positive ? '#22C55E' : '#F43F5E';
+  const stroke =
+    direction === 'positive'
+      ? '#22C55E'
+      : direction === 'negative'
+        ? '#F43F5E'
+        : '#8B95A7';
 
   if (values.length < 2) {
     return (

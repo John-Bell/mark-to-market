@@ -49,8 +49,9 @@ export function TopHud({
           : 'bg-outline-variant';
 
   return (
-    <header className="sticky top-0 z-30 bg-background/95 backdrop-blur-sm border-b border-outline pt-safe-top pb-gutter-md px-page-margin flex flex-col gap-gutter-md">
-      <div className="flex items-center justify-between gap-gutter-sm">
+    <header className="sticky top-0 z-30 w-full bg-background/95 backdrop-blur-sm border-b border-outline pt-safe-top pb-gutter-md">
+      <div className="w-full max-w-[440px] mx-auto px-page-margin flex flex-col gap-gutter-md">
+        <div className="flex items-center justify-between gap-gutter-sm">
         <div className="flex items-center gap-gutter-sm min-w-0">
           <button
             type="button"
@@ -107,6 +108,7 @@ export function TopHud({
           </div>
         </div>
       )}
+      </div>
     </header>
   );
 }

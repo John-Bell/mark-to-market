@@ -63,4 +63,55 @@ describe('Bundled UK ScenarioPacks', () => {
     expect(getPackById('career-52')!.companies).toHaveLength(12);
     expect(getPackById('career-52')!.rules.totalWeeks).toBe(52);
   });
+
+  it('keeps MAYF/TVFD sector-archetype alignment clean and guarantees valid target companies for all catalysts', () => {
+    const desk01 = getPackById('desk01-going-short')!;
+    expect(desk01.companies.find((c) => c.ticker === 'MAYF')?.archetype).toBe(
+      'cyclical',
+    );
+    expect(desk01.companies.find((c) => c.ticker === 'TVFD')?.archetype).toBe(
+      'defensive',
+    );
+
+    for (const pack of BUNDLED_PACKS) {
+      const mayf = pack.companies.find((c) => c.ticker === 'MAYF');
+      if (mayf) {
+        expect(mayf.archetype).not.toBe('defensive');
+      }
+      const tvfd = pack.companies.find((c) => c.ticker === 'TVFD');
+      if (tvfd) {
+        expect(tvfd.archetype).toBe('defensive');
+      }
+
+      const catalystById = new Map(pack.catalystPool.map((c) => [c.id, c]));
+
+      // Every catalystPool template must have at least one eligible target company
+      for (const template of pack.catalystPool) {
+        const eligible = pack.companies.filter(
+          (c) =>
+            c.archetype === template.targetArchetype &&
+            (!template.isSqueeze || c.squeezeRisk !== 'none'),
+        );
+        expect(
+          eligible.length,
+          `${pack.packId} catalyst "${template.id}" has no eligible companies`,
+        ).toBeGreaterThan(0);
+      }
+
+      // Every guaranteedCatalyst must reference a valid template with at least one eligible target
+      for (const gc of pack.guaranteedCatalysts ?? []) {
+        const template = catalystById.get(gc.catalystId);
+        expect(template).toBeDefined();
+        const eligible = pack.companies.filter(
+          (c) =>
+            c.archetype === template!.targetArchetype &&
+            (!template!.isSqueeze || c.squeezeRisk !== 'none'),
+        );
+        expect(
+          eligible.length,
+          `${pack.packId} guaranteed catalyst "${gc.catalystId}" has no eligible companies`,
+        ).toBeGreaterThan(0);
+      }
+    }
+  });
 });

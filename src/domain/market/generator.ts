@@ -4,7 +4,7 @@ import {
   roundPct2,
   roundPence,
 } from '../accounting/money';
-import { nextFloat, nextRange, type RngState } from '../rng';
+import { createRng, nextFloat, nextRange, type RngState } from '../rng';
 import type {
   CompanyArchetype,
   CompanyDefinition,
@@ -21,6 +21,7 @@ import type {
 } from './types';
 
 export const MIN_PRICE_PENCE = 10; // £0.10 strict floor
+export const INITIAL_HISTORY_PRIOR_WEEKS = 7;
 const MAX_PRICE_MULTIPLIER = 10; // Caps runaway compounding over multi-year runs
 const MIN_BORROW_APR_PCT = 0.5;
 const MAX_BORROW_APR_PCT = 95;
@@ -56,6 +57,57 @@ function clamp(value: number, min: number, max: number): number {
 
 function roundToTenth(value: number): number {
   return normalizeZero(Math.round(value * 10) / 10);
+}
+
+/**
+ * Deterministically generates `INITIAL_HISTORY_PRIOR_WEEKS` (7) prior weekly prices
+ * ending strictly at each company's Week-1 `initialPricePence` (8 points total),
+ * using a derived local Mulberry32 sub-seed so the main gameplay RNG stream is untouched.
+ */
+export function generateInitialPriceHistory(
+  seed: string | number,
+  pack: ScenarioPack,
+  initialPricesPence: Readonly<Record<string, number>>,
+): Record<string, readonly number[]> {
+  let historyRng = createRng(`${String(seed)}::pre-week-1-history`);
+  const priceHistoryPence: Record<string, readonly number[]> = {};
+
+  for (const company of pack.companies) {
+    const initialPrice = initialPricesPence[company.ticker];
+    if (initialPrice === undefined) {
+      continue;
+    }
+
+    const maxPricePence = Math.max(
+      MIN_PRICE_PENCE * 10,
+      initialPrice * MAX_PRICE_MULTIPLIER,
+    );
+    const volPct = Math.max(0, company.weeklyVolatilityPct);
+    const moveCapPct = Math.min(22, Math.max(10, volPct * 2.2));
+
+    const series = new Array<number>(INITIAL_HISTORY_PRIOR_WEEKS + 1);
+    let curr = initialPrice;
+    series[INITIAL_HISTORY_PRIOR_WEEKS] = curr;
+
+    for (let i = INITIAL_HISTORY_PRIOR_WEEKS - 1; i >= 0; i -= 1) {
+      const zDraw = nextStandardNormal(historyRng);
+      historyRng = zDraw.nextRng;
+      const z = clamp(zDraw.value, -2.5, 2.5);
+      const rPct = clamp(z * volPct, -moveCapPct, moveCapPct);
+      const r = rPct / 100;
+      const prev = clamp(
+        roundPence(curr / (1 + r)),
+        MIN_PRICE_PENCE,
+        maxPricePence,
+      );
+      series[i] = prev;
+      curr = prev;
+    }
+
+    priceHistoryPence[company.ticker] = series;
+  }
+
+  return priceHistoryPence;
 }
 
 /**

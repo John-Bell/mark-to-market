@@ -8,6 +8,7 @@ import {
   formatMoney,
   formatMoneyCompact,
   formatPercent,
+  getPercentChangeDirection,
 } from '../format';
 import { NavPerformanceChart } from '../components/NavPerformanceChart';
 
@@ -29,6 +30,22 @@ export function DeskScreen({
 
   const isBeatingQtrHurdle =
     quarterlyReview.trailingQuarterlyNavReturnPct >= quarterlyReview.hurdlePct;
+  const navDir = getPercentChangeDirection(metrics.navReturnPct);
+  const navToneClass =
+    navDir === 'positive'
+      ? 'text-profit'
+      : navDir === 'negative'
+        ? 'text-danger'
+        : 'text-on-surface-muted';
+  const qtrDir = getPercentChangeDirection(
+    quarterlyReview.trailingQuarterlyNavReturnPct,
+  );
+  const qtrToneClass =
+    qtrDir === 'positive'
+      ? 'text-profit'
+      : qtrDir === 'negative'
+        ? 'text-danger'
+        : 'text-on-surface-muted';
 
   return (
     <main className="flex-1 px-page-margin pt-gutter-lg pb-tabbar-safe flex flex-col gap-gutter-lg">
@@ -46,9 +63,7 @@ export function DeskScreen({
             </span>
           </div>
           <span
-            className={`font-mono text-mono-md font-semibold tabular-nums shrink-0 ${
-              metrics.navReturnPct >= 0 ? 'text-profit' : 'text-danger'
-            }`}
+            className={`font-mono text-mono-md font-semibold tabular-nums shrink-0 ${navToneClass}`}
           >
             {formatPercent(metrics.navReturnPct, { signed: true })} NAV
           </span>
@@ -61,9 +76,7 @@ export function DeskScreen({
               Fund Return (NAV)
             </span>
             <span
-              className={`font-mono text-mono-md tabular-nums ${
-                metrics.navReturnPct >= 0 ? 'text-profit' : 'text-danger'
-              }`}
+              className={`font-mono text-mono-md tabular-nums ${navToneClass}`}
             >
               {formatPercent(metrics.navReturnPct, { signed: true })}
             </span>
@@ -131,13 +144,7 @@ export function DeskScreen({
 
             <p className="font-body text-body-sm text-on-surface-variant tabular-nums">
               Q{quarterlyReview.quarterNumber} Trailing NAV:{' '}
-              <span
-                className={`font-bold ${
-                  quarterlyReview.trailingQuarterlyNavReturnPct >= 0
-                    ? 'text-profit'
-                    : 'text-danger'
-                }`}
-              >
+              <span className={`font-bold ${qtrToneClass}`}>
                 {formatPercent(quarterlyReview.trailingQuarterlyNavReturnPct, {
                   signed: true,
                 })}

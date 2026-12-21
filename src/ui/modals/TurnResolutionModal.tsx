@@ -11,6 +11,7 @@ import {
   formatShares,
   formatWeekCounter,
   getCushionDisplay,
+  getPercentChangeDirection,
   getRegimeMeta,
 } from '../format';
 import {
@@ -50,7 +51,7 @@ export function PreTurnWarningModal({
         role="alertdialog"
         aria-modal="true"
         aria-labelledby="pre-turn-warning-title"
-        className={`relative z-10 w-full max-w-[408px] max-h-[86dvh] overflow-y-auto bg-surface border border-outline-variant border-t-2 ${
+        className={`relative z-10 w-full max-w-[408px] mx-auto max-h-[86dvh] overflow-y-auto bg-surface border border-outline-variant border-t-2 ${
           hasDanger ? 'border-t-danger' : 'border-t-caution'
         } rounded-lg p-gutter-xl flex flex-col gap-gutter-lg animate-modal-enter`}
       >
@@ -237,7 +238,7 @@ export function TurnResolutionModal({
         role={hasLiquidation || isTerminal ? 'alertdialog' : 'dialog'}
         aria-modal="true"
         aria-labelledby="turn-resolution-title"
-        className={`relative z-10 w-full max-w-[408px] max-h-[88dvh] bg-surface border border-outline-variant border-t-2 ${hairlineClass} rounded-lg flex flex-col animate-modal-enter`}
+        className={`relative z-10 w-full max-w-[408px] mx-auto max-h-[88dvh] bg-surface border border-outline-variant border-t-2 ${hairlineClass} rounded-lg flex flex-col animate-modal-enter`}
       >
         <div className="overflow-y-auto p-gutter-xl flex flex-col gap-gutter-lg">
           {/* 1. Primary Header (Terminal OR Liquidation OR Quarterly OR Normal Week) */}
@@ -301,9 +302,16 @@ export function TurnResolutionModal({
                 </span>
                 <span
                   className={`font-mono text-mono-md font-semibold tabular-nums ${
-                    report.weeklyNavReturnPct >= 0
-                      ? 'text-profit'
-                      : 'text-danger'
+                    (() => {
+                      const dir = getPercentChangeDirection(
+                        report.weeklyNavReturnPct,
+                      );
+                      return dir === 'positive'
+                        ? 'text-profit'
+                        : dir === 'negative'
+                          ? 'text-danger'
+                          : 'text-on-surface-muted';
+                    })()
                   }`}
                 >
                   {formatPercent(report.weeklyNavReturnPct, { signed: true })}{' '}
@@ -667,7 +675,14 @@ export function TurnResolutionModal({
                       </span>
                       <span
                         className={`font-mono text-mono-sm tabular-nums shrink-0 ${
-                          cat.shockPct >= 0 ? 'text-profit' : 'text-danger'
+                          (() => {
+                            const dir = getPercentChangeDirection(cat.shockPct);
+                            return dir === 'positive'
+                              ? 'text-profit'
+                              : dir === 'negative'
+                                ? 'text-danger'
+                                : 'text-on-surface-muted';
+                          })()
                         }`}
                       >
                         {formatPercent(cat.shockPct, { signed: true })}
@@ -718,7 +733,14 @@ export function TurnResolutionModal({
                       </span>
                       <span
                         className={`font-mono text-mono-sm tabular-nums ${
-                          m.returnPct >= 0 ? 'text-profit' : 'text-danger'
+                          (() => {
+                            const dir = getPercentChangeDirection(m.returnPct);
+                            return dir === 'positive'
+                              ? 'text-profit'
+                              : dir === 'negative'
+                                ? 'text-danger'
+                                : 'text-on-surface-muted';
+                          })()
                         }`}
                       >
                         {formatPercent(m.returnPct, { signed: true })}

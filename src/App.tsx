@@ -196,7 +196,7 @@ export function App({
   // Loading state while hydrating IndexedDB on cold start
   if (!hydrated && !currentRun) {
     return (
-      <div className="min-h-dvh bg-background text-on-background flex flex-col">
+      <div className="w-full min-h-dvh bg-background text-on-background flex flex-col">
         <ErrorBanner message={error} onDismiss={clearError} />
         <main className="flex-1 max-w-[440px] w-full mx-auto px-page-margin flex items-center justify-center">
           <div className="bg-surface border border-outline rounded-md p-gutter-xl text-center flex flex-col gap-gutter-sm">
@@ -215,7 +215,7 @@ export function App({
   // Home — Desks screen when no run is currently open
   if (!currentRun || !currentPack || !metrics || !deskPerformance) {
     return (
-      <div className="min-h-dvh bg-background text-on-background">
+      <div className="w-full min-h-dvh bg-background text-on-background flex flex-col">
         <ErrorBanner message={error} onDismiss={clearError} />
         <HomeScreen
           activeRunCards={activeRunCards}
@@ -240,19 +240,19 @@ export function App({
     (currentRun.status !== 'active' ? currentRun.lastWeekReport : null);
 
   return (
-    <div className="min-h-dvh bg-background text-on-background">
+    <div className="w-full min-h-dvh bg-background text-on-background flex flex-col">
       <ErrorBanner message={error} onDismiss={clearError} />
-      <div className="min-h-dvh max-w-[440px] mx-auto bg-background flex flex-col">
-        <TopHud
-          metrics={metrics}
-          week={currentRun.week}
-          status={currentRun.status}
-          pack={currentPack}
-          isSaving={isSaving}
-          onBackToDesks={handleBackToDesks}
-          onNextWeek={handleNextWeekClick}
-        />
+      <TopHud
+        metrics={metrics}
+        week={currentRun.week}
+        status={currentRun.status}
+        pack={currentPack}
+        isSaving={isSaving}
+        onBackToDesks={handleBackToDesks}
+        onNextWeek={handleNextWeekClick}
+      />
 
+      <div className="flex-1 w-full max-w-[440px] mx-auto bg-background flex flex-col">
         {activeTab === 'book' && (
           <BookScreen
             metrics={metrics}
@@ -280,46 +280,46 @@ export function App({
             performance={deskPerformance}
           />
         )}
-
-        <BottomTabBar activeTab={activeTab} onSelectTab={setActiveTab} />
-
-        {selectedTicker && (
-          <TradeDrawer
-            ticker={selectedTicker}
-            run={currentRun}
-            pack={currentPack}
-            profile={profile}
-            isSaving={isSaving}
-            onClose={() => setSelectedTicker(null)}
-            onSubmitTrade={submitTrade}
-            onDismissNudge={(id) => void dismissNudge(id)}
-          />
-        )}
-
-        {warningSheetOpen && turnWarnings.length > 0 && (
-          <PreTurnWarningModal
-            warnings={turnWarnings}
-            week={currentRun.week}
-            totalWeeks={currentPack.rules.totalWeeks}
-            isSaving={isSaving}
-            onCancel={() => setWarningSheetOpen(false)}
-            onConfirmAdvance={() => void executeAdvanceWeek()}
-          />
-        )}
-
-        {reportToShow && (
-          <TurnResolutionModal
-            report={reportToShow}
-            run={currentRun}
-            pack={currentPack}
-            summary={currentSummary}
-            isSaving={isSaving}
-            onContinue={() => setActiveReport(null)}
-            onReplay={() => void handleReplay()}
-            onBackToDesks={handleBackToDesks}
-          />
-        )}
       </div>
+
+      <BottomTabBar activeTab={activeTab} onSelectTab={setActiveTab} />
+
+      {selectedTicker && (
+        <TradeDrawer
+          ticker={selectedTicker}
+          run={currentRun}
+          pack={currentPack}
+          profile={profile}
+          isSaving={isSaving}
+          onClose={() => setSelectedTicker(null)}
+          onSubmitTrade={submitTrade}
+          onDismissNudge={(id) => void dismissNudge(id)}
+        />
+      )}
+
+      {warningSheetOpen && turnWarnings.length > 0 && (
+        <PreTurnWarningModal
+          warnings={turnWarnings}
+          week={currentRun.week}
+          totalWeeks={currentPack.rules.totalWeeks}
+          isSaving={isSaving}
+          onCancel={() => setWarningSheetOpen(false)}
+          onConfirmAdvance={() => void executeAdvanceWeek()}
+        />
+      )}
+
+      {reportToShow && (
+        <TurnResolutionModal
+          report={reportToShow}
+          run={currentRun}
+          pack={currentPack}
+          summary={currentSummary}
+          isSaving={isSaving}
+          onContinue={() => setActiveReport(null)}
+          onReplay={() => void handleReplay()}
+          onBackToDesks={handleBackToDesks}
+        />
+      )}
     </div>
   );
 }

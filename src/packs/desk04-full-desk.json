@@ -136,7 +136,7 @@
       "ticker": "TVFD",
       "name": "Thames Valley Foods",
       "sector": "Consumer Staples",
-      "archetype": "cash-cow",
+      "archetype": "defensive",
       "initialPrice": 64,
       "weeklyDividend": 0.22,
       "weeklyVolatilityPct": 2.9,
@@ -245,9 +245,9 @@
     {
       "id": "desk04-defensive-licensing",
       "targetArchetype": "defensive",
-      "headline": "Phase III Readout Scheduled",
-      "previewReport": "Trial monitoring committee finalises efficacy readout next week.",
-      "whyItMoved": "Primary endpoint beat benchmark, cementing defensive earnings trajectory.",
+      "headline": "Defensive Volume & Margin Readout",
+      "previewReport": "Domestic supply and pricing trackers point to resilient demand ahead of next week's trading update.",
+      "whyItMoved": "Resilient volumes and steady operating margins beat benchmark estimates, cementing defensive earnings.",
       "priceShockRangePct": [8, 16],
       "isSqueeze": false,
       "telegraphWeeks": 1

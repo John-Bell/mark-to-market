@@ -15,6 +15,7 @@ import {
   formatWeekCounter,
   formatWeekShort,
   getCushionDisplay,
+  getPercentChangeDirection,
 } from '../format';
 import {
   BrandMarkIcon,
@@ -117,7 +118,7 @@ export function HomeScreen({
   };
 
   return (
-    <div className="min-h-dvh max-w-[440px] mx-auto bg-background flex flex-col justify-between pt-safe-top pb-safe-bottom px-page-margin">
+    <div className="min-h-dvh w-full max-w-[440px] mx-auto bg-background flex flex-col justify-between pt-safe-top pb-safe-bottom px-page-margin">
       <main className="flex flex-col gap-section pb-gutter-xl">
         {/* Brand Header */}
         <header className="flex items-start justify-between pt-gutter-sm gap-gutter-sm">
@@ -209,9 +210,16 @@ export function HomeScreen({
                       </span>
                       <span
                         className={`font-mono text-mono-md tabular-nums ${
-                          runCard.navReturnPct >= 0
-                            ? 'text-profit'
-                            : 'text-danger'
+                          (() => {
+                            const dir = getPercentChangeDirection(
+                              runCard.navReturnPct,
+                            );
+                            return dir === 'positive'
+                              ? 'text-profit'
+                              : dir === 'negative'
+                                ? 'text-danger'
+                                : 'text-on-surface';
+                          })()
                         }`}
                       >
                         {formatMoney(
@@ -394,7 +402,15 @@ export function HomeScreen({
                             Best NAV:{' '}
                             <strong
                               className={
-                                bestNavReturnPct >= 0 ? 'text-profit' : 'text-danger'
+                                (() => {
+                                  const dir =
+                                    getPercentChangeDirection(bestNavReturnPct);
+                                  return dir === 'positive'
+                                    ? 'text-profit'
+                                    : dir === 'negative'
+                                      ? 'text-danger'
+                                      : 'text-on-surface-muted';
+                                })()
                               }
                             >
                               {formatPercent(bestNavReturnPct, { signed: true })}
@@ -485,9 +501,16 @@ export function HomeScreen({
                     <div className="flex items-center gap-gutter-sm shrink-0">
                       <span
                         className={`font-mono text-mono-sm tabular-nums ${
-                          item.totalReturnPct >= 0
-                            ? 'text-profit'
-                            : 'text-danger'
+                          (() => {
+                            const dir = getPercentChangeDirection(
+                              item.totalReturnPct,
+                            );
+                            return dir === 'positive'
+                              ? 'text-profit'
+                              : dir === 'negative'
+                                ? 'text-danger'
+                                : 'text-on-surface-muted';
+                          })()
                         }`}
                       >
                         {formatPercent(item.totalReturnPct, { signed: true })}
@@ -540,7 +563,7 @@ export function HomeScreen({
             role="dialog"
             aria-modal="true"
             aria-labelledby="active-pack-dialog-title"
-            className="relative z-10 w-full max-w-[440px] bg-surface border border-outline-variant rounded-t-xl sm:rounded-lg p-gutter-xl pb-safe-bottom flex flex-col gap-gutter-md animate-sheet-enter"
+            className="relative z-10 w-full max-w-[440px] mx-auto bg-surface border border-outline-variant rounded-t-xl sm:rounded-lg p-gutter-xl pb-safe-bottom flex flex-col gap-gutter-md animate-sheet-enter"
           >
             <header className="flex items-start justify-between gap-gutter-sm">
               <div className="flex flex-col gap-gutter-xs">
@@ -604,7 +627,7 @@ export function HomeScreen({
             role="dialog"
             aria-modal="true"
             aria-labelledby="settings-title"
-            className="relative z-10 w-full max-w-[440px] bg-surface border border-outline-variant rounded-t-xl sm:rounded-lg p-gutter-xl pb-safe-bottom flex flex-col gap-gutter-lg animate-sheet-enter"
+            className="relative z-10 w-full max-w-[440px] mx-auto bg-surface border border-outline-variant rounded-t-xl sm:rounded-lg p-gutter-xl pb-safe-bottom flex flex-col gap-gutter-lg animate-sheet-enter"
           >
             <header className="flex items-center justify-between gap-gutter-sm">
               <h2
@@ -680,7 +703,7 @@ export function HomeScreen({
             role="dialog"
             aria-modal="true"
             aria-labelledby="import-pack-title"
-            className="relative z-10 w-full max-w-[440px] max-h-[88dvh] overflow-y-auto bg-surface border border-outline-variant rounded-t-xl sm:rounded-lg p-gutter-xl pb-safe-bottom flex flex-col gap-gutter-md animate-sheet-enter"
+            className="relative z-10 w-full max-w-[440px] mx-auto max-h-[88dvh] overflow-y-auto bg-surface border border-outline-variant rounded-t-xl sm:rounded-lg p-gutter-xl pb-safe-bottom flex flex-col gap-gutter-md animate-sheet-enter"
           >
             <header className="flex items-center justify-between gap-gutter-sm">
               <div className="flex flex-col gap-gutter-xs">
