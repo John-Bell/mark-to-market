@@ -5,9 +5,9 @@ import type {
 } from '../../domain/schema/scenarioPack';
 import type { MarketRowViewModel } from '../../store/selectors';
 import {
-  formatArchetype,
   formatMoney,
   formatPercent,
+  getPercentChangeDirection,
   getRegimeMeta,
 } from '../format';
 import { Sparkline } from '../components/Sparkline';
@@ -175,7 +175,13 @@ export function MarketScreen({
         ) : (
           filteredRows.map((row) => {
             const hasPreview = row.pendingCatalysts.length > 0;
-            const isPositive = row.weeklyReturnPct >= 0;
+            const changeDir = getPercentChangeDirection(row.weeklyReturnPct);
+            const changePillClass =
+              changeDir === 'positive'
+                ? 'bg-profit-container text-on-profit-container'
+                : changeDir === 'negative'
+                  ? 'bg-danger-container text-on-danger-container'
+                  : 'bg-surface-elevated text-on-surface-muted';
             const heldSide =
               row.positionShares > 0
                 ? 'long'
@@ -196,96 +202,106 @@ export function MarketScreen({
                 key={row.ticker}
                 type="button"
                 onClick={() => onSelectTicker(row.ticker)}
-                className="w-full text-left bg-surface border border-outline rounded-md p-gutter-md flex items-center justify-between gap-gutter-sm hover:border-outline-variant transition-colors duration-100 ease-out"
+                className="w-full text-left bg-surface border border-outline rounded-md p-gutter-md flex flex-col gap-gutter-sm hover:border-outline-variant transition-colors duration-100 ease-out"
               >
-                <div className="flex flex-col gap-gutter-xs min-w-0 flex-1">
-                  <div className="flex items-center gap-gutter-xs flex-wrap">
-                    {hasPreview && (
-                      <span
-                        className="w-2.5 h-2.5 rounded-full bg-caution shrink-0"
-                        role="status"
-                        aria-label="Queued preview report"
-                      />
-                    )}
-                    <span className="font-mono text-mono-md font-semibold text-on-surface shrink-0">
-                      {row.ticker}
-                    </span>
-                    <span className="px-gutter-sm py-0.5 rounded-sm bg-surface-elevated text-on-surface-variant font-sans text-label-sm shrink-0">
-                      {formatArchetype(row.archetype)}
-                    </span>
-                    {heldSide && (
-                      <span
-                        className={`px-1.5 py-0.5 rounded-sm font-sans text-[11px] font-semibold shrink-0 ${
-                          heldSide === 'short'
-                            ? 'bg-short-container text-on-short-container'
-                            : 'bg-long-container text-on-long-container'
-                        }`}
-                      >
-                        {heldSide === 'short' ? 'SHORT' : 'LONG'}
-                      </span>
-                    )}
-                  </div>
-
-                  <span className="font-body text-body-sm text-on-surface-variant truncate">
-                    {row.name}
-                  </span>
-
-                  {(showBorrow || showExDiv || primaryEvent) && (
-                    <div className="flex flex-wrap items-center gap-gutter-xs pt-0.5">
-                      {showBorrow && (
+                <div className="flex items-center justify-between gap-gutter-sm w-full">
+                  <div className="flex flex-col gap-gutter-xs min-w-0 flex-1">
+                    <div className="flex items-center gap-gutter-xs flex-wrap">
+                      {hasPreview && (
                         <span
-                          className={`px-gutter-sm py-0.5 rounded-sm font-sans text-label-sm font-semibold tabular-nums ${
-                            isHtb
-                              ? 'bg-caution-container text-on-caution-container'
-                              : 'bg-surface-elevated text-on-surface-variant'
+                          className="w-2.5 h-2.5 rounded-full bg-caution shrink-0"
+                          role="status"
+                          aria-label="Queued preview report"
+                        />
+                      )}
+                      <span className="font-mono text-mono-md font-semibold text-on-surface shrink-0">
+                        {row.ticker}
+                      </span>
+                      <span className="px-gutter-sm py-0.5 rounded-sm bg-surface-elevated text-on-surface-variant font-sans text-label-sm shrink-0">
+                        {row.sector}
+                      </span>
+                      {heldSide && (
+                        <span
+                          className={`px-1.5 py-0.5 rounded-sm font-sans text-[11px] font-semibold shrink-0 ${
+                            heldSide === 'short'
+                              ? 'bg-short-container text-on-short-container'
+                              : 'bg-long-container text-on-long-container'
                           }`}
                         >
-                          {isHtb
-                            ? `HTB ${row.borrowRateAprPct.toFixed(0)}%`
-                            : `GC · ${row.borrowRateAprPct.toFixed(0)}% Borrow`}
-                        </span>
-                      )}
-
-                      {showExDiv && (
-                        <span className="px-gutter-sm py-0.5 rounded-sm bg-long-container text-on-long-container font-sans text-label-sm font-semibold tabular-nums">
-                          Ex-Div This Turn ·{' '}
-                          {formatMoney(row.upcomingDividendPence, sym, {
-                            decimals: 2,
-                          })}
-                        </span>
-                      )}
-
-                      {primaryEvent && (
-                        <span className="px-gutter-sm py-0.5 rounded-sm bg-danger-container text-on-danger-container font-sans text-label-sm font-semibold">
-                          {primaryEvent.isSqueeze
-                            ? 'Squeeze Alert'
-                            : 'Catalyst Alert'}
+                          {heldSide === 'short' ? 'SHORT' : 'LONG'}
                         </span>
                       )}
                     </div>
-                  )}
-                </div>
 
-                <div className="flex items-center gap-gutter-sm shrink-0">
-                  <Sparkline
-                    values={row.priceHistoryPence}
-                    positive={isPositive}
-                  />
-                  <div className="flex flex-col items-end gap-gutter-xs min-w-[68px]">
-                    <span className="font-mono text-mono-md text-on-surface tabular-nums">
-                      {formatMoney(row.currentPricePence, sym, { decimals: 2 })}
+                    <span className="font-body text-body-sm text-on-surface-variant truncate">
+                      {row.name}
                     </span>
-                    <span
-                      className={`px-gutter-sm py-0.5 rounded-sm font-mono text-mono-sm tabular-nums ${
-                        isPositive
-                          ? 'bg-profit-container text-on-profit-container'
-                          : 'bg-danger-container text-on-danger-container'
-                      }`}
-                    >
-                      {formatPercent(row.weeklyReturnPct, { signed: true })}
-                    </span>
+
+                    {(showBorrow || showExDiv || primaryEvent) && (
+                      <div className="flex flex-wrap items-center gap-gutter-xs pt-0.5">
+                        {showBorrow && (
+                          <span
+                            className={`px-gutter-sm py-0.5 rounded-sm font-sans text-label-sm font-semibold tabular-nums ${
+                              isHtb
+                                ? 'bg-caution-container text-on-caution-container'
+                                : 'bg-surface-elevated text-on-surface-variant'
+                            }`}
+                          >
+                            {isHtb
+                              ? `HTB ${row.borrowRateAprPct.toFixed(0)}%`
+                              : `GC · ${row.borrowRateAprPct.toFixed(0)}% Borrow`}
+                          </span>
+                        )}
+
+                        {showExDiv && (
+                          <span className="px-gutter-sm py-0.5 rounded-sm bg-long-container text-on-long-container font-sans text-label-sm font-semibold tabular-nums">
+                            Ex-Div This Turn ·{' '}
+                            {formatMoney(row.upcomingDividendPence, sym, {
+                              decimals: 2,
+                            })}
+                          </span>
+                        )}
+
+                        {primaryEvent && (
+                          <span
+                            className={`px-gutter-sm py-0.5 rounded-sm font-sans text-label-sm font-semibold ${
+                              primaryEvent.isSqueeze
+                                ? 'border border-danger/50 bg-danger-container text-on-danger-container'
+                                : 'border border-caution/40 bg-caution-container text-on-caution-container'
+                            }`}
+                          >
+                            {primaryEvent.isSqueeze
+                              ? 'Squeeze Risk'
+                              : 'Event Pending'}
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-gutter-sm shrink-0">
+                    <Sparkline
+                      values={row.priceHistoryPence}
+                      direction={changeDir}
+                    />
+                    <div className="flex flex-col items-end gap-gutter-xs min-w-[68px]">
+                      <span className="font-mono text-mono-md text-on-surface tabular-nums">
+                        {formatMoney(row.currentPricePence, sym, { decimals: 2 })}
+                      </span>
+                      <span
+                        className={`px-gutter-sm py-0.5 rounded-sm font-mono text-mono-sm tabular-nums ${changePillClass}`}
+                      >
+                        {formatPercent(row.weeklyReturnPct, { signed: true })}
+                      </span>
+                    </div>
                   </div>
                 </div>
+
+                {primaryEvent && (
+                  <p className="font-body text-body-sm text-on-caution-container/90 line-clamp-2 border-t border-outline/60 pt-gutter-xs">
+                    {primaryEvent.previewReport}
+                  </p>
+                )}
               </button>
             );
           })

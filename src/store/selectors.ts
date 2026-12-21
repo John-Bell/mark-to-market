@@ -30,10 +30,8 @@ import {
   type RunSummary,
 } from '../domain/engine';
 import { getRegimeProfile } from '../domain/market';
-import type { PendingCatalyst } from '../domain/market/types';
 import {
   MARKET_REGIMES,
-  type CompanyArchetype,
   type MarketRegime,
   type ScenarioPack,
   type SqueezeRisk,
@@ -62,6 +60,14 @@ export interface PortfolioMetricsViewModel {
   readonly aumChangePct: number;
 }
 
+export interface CatalystPreviewViewModel {
+  readonly instanceId: string;
+  readonly headline: string;
+  readonly previewReport: string;
+  readonly fireWeek: number;
+  readonly isSqueeze: boolean;
+}
+
 export interface PositionCardViewModel {
   readonly ticker: string;
   readonly name: string;
@@ -81,7 +87,7 @@ export interface PositionCardViewModel {
   readonly liquidationPricePence: number | null;
   readonly exDivNextWeek: boolean;
   readonly upcomingDividendPence: number;
-  readonly pendingCatalysts: readonly PendingCatalyst[];
+  readonly pendingCatalysts: readonly CatalystPreviewViewModel[];
 }
 
 export interface MarketRowViewModel {
@@ -89,7 +95,8 @@ export interface MarketRowViewModel {
   readonly ticker: string;
   readonly name: string;
   readonly sector: string;
-  readonly archetype: CompanyArchetype;
+  readonly beta: number;
+  readonly weeklyVolatilityPct: number;
   readonly summary: string;
   readonly currentPricePence: number;
   readonly previousPricePence: number;
@@ -100,7 +107,7 @@ export interface MarketRowViewModel {
   readonly positionShares: number;
   readonly exDivNextWeek: boolean;
   readonly upcomingDividendPence: number;
-  readonly pendingCatalysts: readonly PendingCatalyst[];
+  readonly pendingCatalysts: readonly CatalystPreviewViewModel[];
 }
 
 export type TurnWarningCode =
@@ -265,6 +272,25 @@ export function selectPortfolioMetrics(
   };
 }
 
+/**
+ * Exposes player-safe queued catalyst previews for a single ticker without
+ * leaking future shock ranges, borrow spikes, or post-resolution explanations.
+ */
+export function selectTickerCatalystPreviews(
+  run: RunState,
+  ticker: string,
+): readonly CatalystPreviewViewModel[] {
+  return run.pendingCatalysts
+    .filter((c) => c.ticker === ticker)
+    .map((c) => ({
+      instanceId: c.instanceId,
+      headline: c.headline,
+      previewReport: c.previewReport,
+      fireWeek: c.fireWeek,
+      isSqueeze: c.isSqueeze,
+    }));
+}
+
 export function selectPositionCards(
   run: RunState,
   pack: ScenarioPack,
@@ -290,7 +316,7 @@ export function selectPositionCards(
         ? roundPct2((unrealizedPnlPence / costBasisPence) * 100)
         : 0;
     const divInfo = run.dividendSchedule[ticker];
-    const pending = run.pendingCatalysts.filter((c) => c.ticker === ticker);
+    const pending = selectTickerCatalystPreviews(run, ticker);
 
     cards.push({
       ticker,
@@ -346,22 +372,23 @@ export function selectMarketRows(
       history.length >= 2 ? history[history.length - 2]! : currentPricePence;
     const weeklyReturnPct =
       previousPricePence > 0
-        ? roundPct2(
-            ((currentPricePence - previousPricePence) / previousPricePence) *
-              100,
+        ? normalizeZero(
+            roundPct2(
+              ((currentPricePence - previousPricePence) / previousPricePence) *
+                100,
+            ),
           )
         : 0;
     const divInfo = run.dividendSchedule[company.ticker];
-    const pending = run.pendingCatalysts.filter(
-      (c) => c.ticker === company.ticker,
-    );
+    const pending = selectTickerCatalystPreviews(run, company.ticker);
 
     return {
       id: company.id,
       ticker: company.ticker,
       name: company.name,
       sector: company.sector,
-      archetype: company.archetype,
+      beta: company.beta,
+      weeklyVolatilityPct: company.weeklyVolatilityPct,
       summary: company.summary,
       currentPricePence,
       previousPricePence,

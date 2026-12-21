@@ -20,9 +20,12 @@ export function BottomTabBar({ activeTab, onSelectTab }: BottomTabBarProps) {
   return (
     <nav
       aria-label="Primary navigation"
-      className="fixed bottom-0 left-0 right-0 max-w-[440px] mx-auto z-30 bg-surface border-t border-outline pb-safe-bottom"
+      className="fixed bottom-0 inset-x-0 z-30 w-full bg-surface border-t border-outline pb-safe-bottom"
     >
-      <div role="tablist" className="grid grid-cols-3">
+      <div
+        role="tablist"
+        className="w-full max-w-[440px] mx-auto grid grid-cols-3"
+      >
         {TABS.map((tab) => {
           const isSelected = activeTab === tab.id;
           return (

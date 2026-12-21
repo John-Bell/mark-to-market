@@ -66,7 +66,7 @@
       "ticker": "TVFD",
       "name": "Thames Valley Foods",
       "sector": "Consumer Staples",
-      "archetype": "cash-cow",
+      "archetype": "defensive",
       "initialPrice": 62,
       "weeklyDividend": 0.24,
       "weeklyVolatilityPct": 2.9,
@@ -196,9 +196,9 @@
     {
       "id": "desk02-pharma-approval",
       "targetArchetype": "defensive",
-      "headline": "MHRA Regulatory Milestone Ahead",
-      "previewReport": "Final UK licensing readout for flagship therapy lands next week.",
-      "whyItMoved": "Clean approval expanded addressable domestic prescription volume.",
+      "headline": "Defensive Contract & Margin Update",
+      "previewReport": "Channel checks point to resilient domestic demand and favourable contract renewals ahead of next week's release.",
+      "whyItMoved": "Steady pricing power and renewed multi-year supply agreements lifted earnings visibility.",
       "priceShockRangePct": [6, 13],
       "isSqueeze": false,
       "telegraphWeeks": 1

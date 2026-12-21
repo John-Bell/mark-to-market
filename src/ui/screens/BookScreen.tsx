@@ -9,6 +9,7 @@ import {
   formatMoneyCompact,
   formatPercent,
   formatShares,
+  getMoneyChangeDirection,
 } from '../format';
 import { ChevronDownIcon } from '../components/Icons';
 
@@ -86,21 +87,28 @@ export function BookScreen({
           <h1 className="font-sans text-title-md font-semibold text-on-background">
             Open Positions ({positions.length})
           </h1>
-          {positions.length > 0 && (
-            <span
-              className={`font-mono text-mono-sm tabular-nums ${
-                metrics.netUnrealizedPnlPence >= 0
-                  ? 'text-profit'
-                  : 'text-danger'
-              }`}
-            >
-              Net P&amp;L{' '}
-              {formatMoney(metrics.netUnrealizedPnlPence, sym, {
-                decimals: 0,
-                signed: true,
-              })}
-            </span>
-          )}
+          {positions.length > 0 && (() => {
+            const netPnlDir = getMoneyChangeDirection(
+              metrics.netUnrealizedPnlPence,
+            );
+            const netPnlToneClass =
+              netPnlDir === 'positive'
+                ? 'text-profit'
+                : netPnlDir === 'negative'
+                  ? 'text-danger'
+                  : 'text-on-surface-muted';
+            return (
+              <span
+                className={`font-mono text-mono-sm tabular-nums ${netPnlToneClass}`}
+              >
+                Net P&amp;L{' '}
+                {formatMoney(metrics.netUnrealizedPnlPence, sym, {
+                  decimals: 0,
+                  signed: netPnlDir !== 'flat',
+                })}
+              </span>
+            );
+          })()}
         </div>
 
         {positions.length === 0 ? (
@@ -125,7 +133,13 @@ export function BookScreen({
           <div className="flex flex-col gap-gutter-md">
             {positions.map((pos) => {
               const isShort = pos.side === 'short';
-              const isProfit = pos.unrealizedPnlPence >= 0;
+              const pnlDir = getMoneyChangeDirection(pos.unrealizedPnlPence);
+              const pnlToneClass =
+                pnlDir === 'positive'
+                  ? 'text-profit'
+                  : pnlDir === 'negative'
+                    ? 'text-danger'
+                    : 'text-on-surface-muted';
               const showHtb =
                 isShort &&
                 pack.uiUnlocks.showBorrowBadges &&
@@ -182,14 +196,12 @@ export function BookScreen({
                     </div>
 
                     <div
-                      className={`font-mono text-mono-md tabular-nums text-right shrink-0 ${
-                        isProfit ? 'text-profit' : 'text-danger'
-                      }`}
+                      className={`font-mono text-mono-md tabular-nums text-right shrink-0 ${pnlToneClass}`}
                     >
                       <div>
                         {formatMoney(pos.unrealizedPnlPence, sym, {
                           decimals: 0,
-                          signed: true,
+                          signed: pnlDir !== 'flat',
                         })}
                       </div>
                       <div className="text-mono-sm">
@@ -216,10 +228,16 @@ export function BookScreen({
                         </span>
                       )}
                       {primaryCatalyst && (
-                        <span className="inline-flex items-center px-gutter-sm py-gutter-xs rounded-sm bg-caution-container text-on-caution-container font-sans text-label-sm font-semibold tabular-nums">
+                        <span
+                          className={`inline-flex items-center px-gutter-sm py-gutter-xs rounded-sm font-sans text-label-sm font-semibold tabular-nums ${
+                            primaryCatalyst.isSqueeze
+                              ? 'border border-danger/50 bg-danger-container text-on-danger-container'
+                              : 'border border-caution/40 bg-caution-container text-on-caution-container'
+                          }`}
+                        >
                           {primaryCatalyst.isSqueeze
-                            ? `Squeeze Alert Wk ${primaryCatalyst.fireWeek}`
-                            : `Catalyst Wk ${primaryCatalyst.fireWeek}`}
+                            ? `Squeeze Risk · Wk ${primaryCatalyst.fireWeek}`
+                            : `Event Pending · Wk ${primaryCatalyst.fireWeek}`}
                         </span>
                       )}
                     </div>

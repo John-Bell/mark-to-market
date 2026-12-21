@@ -3,7 +3,8 @@ import {
   assertAccountingInvariants,
   createFixturePack,
 } from '../__tests__/fixtures';
-import { equityPence, executeTrade } from '../accounting';
+import { equityPence, executeTrade, majorToPence } from '../accounting';
+import { MIN_PRICE_PENCE } from '../market';
 import { getPackById } from '../../packs';
 import { advanceTurn, computeRunSummary, createRun } from './index';
 
@@ -42,6 +43,47 @@ describe('Unified Weekly Turn Orchestrator', () => {
 
     expect(runA.state).toEqual(runB.state);
     expect(runA.reports).toEqual(runB.reports);
+  });
+
+  it('seeds deterministic 8-point pre-Week-1 priceHistoryPence ending strictly at initialPricePence without altering starting NAV or equity', () => {
+    const desk01 = getPackById('desk01-going-short')!;
+    const runA = createRun(desk01, 'week1-history-seed', 'run-h1');
+    const runB = createRun(desk01, 'week1-history-seed', 'run-h2');
+    const runOtherSeed = createRun(desk01, 'week1-history-other', 'run-h3');
+
+    const startingCashPence = majorToPence(desk01.rules.startingCash);
+    expect(runA.week).toBe(1);
+    expect(runA.navHistory).toEqual([100]);
+    expect(runA.equityHistoryPence).toEqual([startingCashPence]);
+
+    let sawNonFlatSeries = false;
+    for (const company of desk01.companies) {
+      const expectedInitial = majorToPence(company.initialPrice);
+      const historyA = runA.priceHistoryPence[company.ticker];
+      const historyB = runB.priceHistoryPence[company.ticker];
+      const historyOther = runOtherSeed.priceHistoryPence[company.ticker];
+
+      expect(runA.portfolio.pricesPence[company.ticker]).toBe(expectedInitial);
+      expect(historyA).toBeDefined();
+      expect(historyA).toHaveLength(8);
+      expect(historyA![historyA!.length - 1]).toBe(expectedInitial);
+      expect(historyA).toEqual(historyB);
+
+      for (const px of historyA!) {
+        expect(Number.isInteger(px)).toBe(true);
+        expect(px).toBeGreaterThanOrEqual(MIN_PRICE_PENCE);
+      }
+
+      if (new Set(historyA).size > 1) {
+        sawNonFlatSeries = true;
+      }
+      expect(historyOther).toHaveLength(8);
+      expect(historyOther![historyOther!.length - 1]).toBe(expectedInitial);
+    }
+
+    expect(sawNonFlatSeries).toBe(true);
+    expect(runA.priceHistoryPence).not.toEqual(runOtherSeed.priceHistoryPence);
+    expect(JSON.parse(JSON.stringify(runA))).toEqual(runA);
   });
 
   it('maintains strict JSON round-trip safety across the run lifecycle', () => {

@@ -21,12 +21,14 @@ import {
 } from '../domain/schema/scenarioPack';
 import { createGameStore } from '../store/gameStore';
 import {
+  selectMarketRows,
   selectPortfolioMetrics,
   selectPositionCards,
 } from '../store/selectors';
 import { TradeDrawer } from './modals/TradeDrawer';
 import { TurnResolutionModal } from './modals/TurnResolutionModal';
 import { BookScreen } from './screens/BookScreen';
+import { MarketScreen } from './screens/MarketScreen';
 import { TopHud } from './components/TopHud';
 
 afterEach(() => {
@@ -520,5 +522,105 @@ describe('Phase 4 UI Verification Suite', () => {
     expect(
       screen.getByRole('button', { name: 'Back to Desks' }),
     ).toBeInTheDocument();
+  });
+
+  it('MarketScreen & TradeDrawer display sector (never raw archetypes), neutral Event Pending badge, previewReport clue, and neutral 0.0% pill', () => {
+    const pack = makeDollarTenWeekPack();
+    const baseRun = createRun(pack, 'market-polish-seed', 'run-polish');
+
+    const fullPreviewText =
+      'Channel checks flag softening enterprise renewals ahead of next week earnings release.';
+
+    // Set ACME with a non-squeeze pending catalyst and a positive move,
+    // and set HDSN flat (last two history points equal -> 0.0% change).
+    const runWithSignals: RunState = {
+      ...baseRun,
+      priceHistoryPence: {
+        ...baseRun.priceHistoryPence,
+        ACME: [9100, 9200, 9300, 9400, 9500, 9600, 9500, 10000],
+        HDSN: [5000, 5000, 5000, 5000, 5000, 5000, 5000, 5000],
+      },
+      pendingCatalysts: [
+        {
+          instanceId: 'cat-acme-update',
+          catalystId: 'acme-update',
+          companyId: 'acme-cloud',
+          ticker: 'ACME',
+          headline: 'Enterprise Billings Check',
+          previewReport: fullPreviewText,
+          whyItMoved: 'Billings fell short of consensus.',
+          telegraphedWeek: 1,
+          fireWeek: 2,
+          isSqueeze: false,
+          priceShockRangePct: [-20, -10],
+          guaranteed: false,
+        },
+      ],
+    };
+
+    const rows = selectMarketRows(runWithSignals, pack);
+    const { container: marketContainer } = render(
+      <MarketScreen
+        rows={rows}
+        currentRegime={runWithSignals.currentRegime}
+        pack={pack}
+        onSelectTicker={vi.fn()}
+      />,
+    );
+
+    // Displays sectors instead of raw internal archetype verdict labels
+    expect(screen.getByText('Software')).toBeInTheDocument();
+    expect(screen.getByText('Utilities')).toBeInTheDocument();
+    expect(marketContainer.textContent).not.toContain('Overvalued Hype');
+    expect(marketContainer.textContent).not.toContain('Cash-Cow');
+    expect(marketContainer.textContent).not.toContain('Crowded Short');
+
+    // Non-squeeze catalyst renders amber "Event Pending" (never crimson "Catalyst Alert")
+    const eventBadge = screen.getByText('Event Pending');
+    expect(eventBadge).toBeInTheDocument();
+    expect(eventBadge).toHaveClass('bg-caution-container');
+    expect(eventBadge).not.toHaveClass('bg-danger-container');
+    expect(screen.queryByText('Catalyst Alert')).not.toBeInTheDocument();
+
+    // Teaser of previewReport appears on the Market card without leaking whyItMoved
+    expect(screen.getByText(fullPreviewText)).toBeInTheDocument();
+    expect(marketContainer.textContent).not.toContain(
+      'Billings fell short of consensus.',
+    );
+
+    // Flat 0.0% renders without '+' in muted slate (never emerald profit pill)
+    const flatPill = screen.getByText('0.0%');
+    expect(flatPill).toBeInTheDocument();
+    expect(flatPill).toHaveClass('bg-surface-elevated', 'text-on-surface-muted');
+    expect(flatPill).not.toHaveClass('bg-profit-container');
+    expect(screen.queryByText('+0.0%')).not.toBeInTheDocument();
+
+    cleanup();
+
+    // TradeDrawer displays sector + observable stats and full previewReport without raw archetype or whyItMoved
+    const { container: drawerContainer } = render(
+      <TradeDrawer
+        ticker="ACME"
+        run={runWithSignals}
+        pack={pack}
+        profile={createDefaultProfile()}
+        isSaving={false}
+        onClose={vi.fn()}
+        onSubmitTrade={vi.fn().mockResolvedValue({ ok: true })}
+        onDismissNudge={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText('Software')).toBeInTheDocument();
+    expect(screen.getByText('Beta 1.4')).toBeInTheDocument();
+    expect(drawerContainer.textContent).not.toContain('Overvalued Hype');
+    expect(drawerContainer.textContent).not.toContain(
+      'Billings fell short of consensus.',
+    );
+
+    const previewBox = screen.getByTestId('trade-drawer-catalyst-preview');
+    expect(within(previewBox).getByText(/Event Pending · Week 2/)).toBeInTheDocument();
+    expect(within(previewBox).getByText('Enterprise Billings Check')).toBeInTheDocument();
+    expect(within(previewBox).getByText(fullPreviewText)).toBeInTheDocument();
   });
 });

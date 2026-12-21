@@ -1,5 +1,6 @@
 import { createInitialPortfolio, equityPence } from '../accounting';
 import {
+  generateInitialPriceHistory,
   getDividendScheduleSnapshot,
   pickInitialRegime,
   queueCatalystsForUpcomingWeek,
@@ -75,13 +76,11 @@ export function createRun(
     ),
   };
 
-  const priceHistoryPence: Record<string, readonly number[]> = {};
-  for (const company of pack.companies) {
-    const initialPrice = portfolio.pricesPence[company.ticker];
-    if (initialPrice !== undefined) {
-      priceHistoryPence[company.ticker] = [initialPrice];
-    }
-  }
+  const priceHistoryPence = generateInitialPriceHistory(
+    seed,
+    pack,
+    portfolio.pricesPence,
+  );
 
   const dividendSchedule = getDividendScheduleSnapshot(pack, 1);
 

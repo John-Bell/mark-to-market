@@ -1,9 +1,10 @@
 import { formatCurrencyPence } from '../domain/accounting/money';
 import type {
-  CompanyArchetype,
   MarketRegime,
   ScenarioPack,
 } from '../domain/schema/scenarioPack';
+
+export type ChangeDirection = 'positive' | 'negative' | 'flat';
 
 export interface FormatMoneyOptions {
   readonly decimals?: 0 | 2;
@@ -84,10 +85,36 @@ export function formatPercent(
   if (normalized < 0) {
     return `-${absStr}%`;
   }
-  if (signed) {
+  if (signed && normalized > 0) {
     return `+${absStr}%`;
   }
   return `${absStr}%`;
+}
+
+export function getPercentChangeDirection(
+  value: number,
+  decimals: number = 1,
+): ChangeDirection {
+  const safe = Number.isFinite(value) ? value : 0;
+  const rounded = Number(safe.toFixed(decimals));
+  if (rounded > 0) {
+    return 'positive';
+  }
+  if (rounded < 0) {
+    return 'negative';
+  }
+  return 'flat';
+}
+
+export function getMoneyChangeDirection(amountPence: number): ChangeDirection {
+  const safe = Number.isFinite(amountPence) ? amountPence : 0;
+  if (safe > 0) {
+    return 'positive';
+  }
+  if (safe < 0) {
+    return 'negative';
+  }
+  return 'flat';
 }
 
 export function formatLeverage(value: number | null): string {
@@ -107,21 +134,6 @@ export function formatWeekCounter(week: number, totalWeeks: number): string {
 
 export function formatWeekShort(week: number, totalWeeks: number): string {
   return `Wk ${week}/${totalWeeks}`;
-}
-
-export function formatArchetype(archetype: CompanyArchetype): string {
-  switch (archetype) {
-    case 'overvalued-hype':
-      return 'Overvalued Hype';
-    case 'cash-cow':
-      return 'Cash-Cow';
-    case 'cyclical':
-      return 'Cyclical';
-    case 'crowded-short':
-      return 'Crowded Short';
-    case 'defensive':
-      return 'Defensive';
-  }
 }
 
 export interface RegimeDisplayMeta {

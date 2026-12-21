@@ -5,11 +5,11 @@ import type { ScenarioPack } from '../../domain/schema/scenarioPack';
 import type { SubmitTradeResult } from '../../store/gameStore';
 import {
   selectRiskOfficerNudge,
+  selectTickerCatalystPreviews,
   selectTradePreview,
   selectTradeSizingPresets,
 } from '../../store/selectors';
 import {
-  formatArchetype,
   formatMoney,
   formatPercent,
   formatShares,
@@ -98,6 +98,11 @@ export function TradeDrawer({
   const nudge = useMemo(
     () => selectRiskOfficerNudge(run, pack, profile, ticker, side, preview),
     [run, pack, profile, ticker, side, preview],
+  );
+
+  const catalystPreviews = useMemo(
+    () => selectTickerCatalystPreviews(run, ticker),
+    [run, ticker],
   );
 
   const isReducingShort =
@@ -216,7 +221,7 @@ export function TradeDrawer({
         role="dialog"
         aria-modal="true"
         aria-labelledby="trade-drawer-title"
-        className={`relative z-10 w-full max-w-[440px] max-h-[88dvh] bg-surface border-t border-x border-outline-variant rounded-t-xl flex flex-col ${
+        className={`relative z-10 w-full max-w-[440px] mx-auto max-h-[88dvh] bg-surface border-t border-x border-outline-variant rounded-t-xl flex flex-col ${
           closing ? 'animate-sheet-exit' : 'animate-sheet-enter'
         }`}
       >
@@ -245,9 +250,17 @@ export function TradeDrawer({
               </h1>
               <div className="flex flex-wrap items-center gap-gutter-xs">
                 {company && (
-                  <span className="font-sans text-label-sm text-on-surface-variant">
-                    {formatArchetype(company.archetype)}
-                  </span>
+                  <>
+                    <span className="px-gutter-sm py-0.5 rounded-sm bg-surface-elevated text-on-surface-variant font-sans text-label-sm">
+                      {company.sector}
+                    </span>
+                    <span className="px-gutter-sm py-0.5 rounded-sm bg-surface-muted border border-outline text-on-surface-muted font-mono text-mono-sm tabular-nums">
+                      Beta {company.beta.toFixed(1)}
+                    </span>
+                    <span className="px-gutter-sm py-0.5 rounded-sm bg-surface-muted border border-outline text-on-surface-muted font-mono text-mono-sm tabular-nums">
+                      Vol {company.weeklyVolatilityPct.toFixed(1)}%
+                    </span>
+                  </>
                 )}
                 {showHtb && (
                   <span className="px-gutter-sm py-0.5 rounded-sm bg-caution-container text-on-caution-container font-sans text-label-sm font-semibold tabular-nums">
@@ -271,6 +284,56 @@ export function TradeDrawer({
               <CloseIcon size={20} />
             </button>
           </header>
+
+          {/* Queued Catalyst Research Dispatch */}
+          {catalystPreviews.length > 0 && (
+            <div
+              data-testid="trade-drawer-catalyst-preview"
+              className="flex flex-col gap-gutter-sm"
+            >
+              {catalystPreviews.map((cat) => (
+                <div
+                  key={cat.instanceId}
+                  className={`rounded-md border px-gutter-md py-gutter-sm flex flex-col gap-gutter-xs ${
+                    cat.isSqueeze
+                      ? 'bg-danger-container/80 border-danger/40'
+                      : 'bg-caution-container/60 border-caution/40'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-gutter-sm">
+                    <span
+                      className={`font-sans text-label-sm font-semibold uppercase tracking-wider ${
+                        cat.isSqueeze
+                          ? 'text-on-danger-container'
+                          : 'text-on-caution-container'
+                      }`}
+                    >
+                      {cat.isSqueeze ? 'Squeeze Risk' : 'Event Pending'} · Week{' '}
+                      {cat.fireWeek}
+                    </span>
+                  </div>
+                  <p
+                    className={`font-sans text-label-md font-semibold ${
+                      cat.isSqueeze
+                        ? 'text-on-danger-container'
+                        : 'text-on-surface'
+                    }`}
+                  >
+                    {cat.headline}
+                  </p>
+                  <p
+                    className={`font-body text-body-sm ${
+                      cat.isSqueeze
+                        ? 'text-on-danger-container/90'
+                        : 'text-on-caution-container/95'
+                    }`}
+                  >
+                    {cat.previewReport}
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
 
           {/* Held Position Banner + One-Tap Cover / Close */}
           {presets.currentShares !== 0 && (
