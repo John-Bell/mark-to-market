@@ -10,16 +10,20 @@ import {
   listCompletedRuns as dbListCompletedRuns,
   listCustomPacks as dbListCustomPacks,
   loadRun as dbLoadRun,
-  recordRunCompletion as dbRecordRunCompletion,
   saveCustomPack as dbSaveCustomPack,
   saveRun as dbSaveRun,
+  saveRunAndRecordCompletion as dbSaveRunAndRecordCompletion,
   updateProfileSettings as dbUpdateProfileSettings,
   type MarkToMarketDB,
   type PlayerProfile,
   type PlayerSettings,
   type StoredRun,
 } from '../db';
-import { executeTrade, type TradeResult } from '../domain/accounting';
+import {
+  executeTrade,
+  type TradeRejectionCode,
+  type TradeResult,
+} from '../domain/accounting';
 import {
   advanceTurn,
   computeRunSummary,
@@ -41,6 +45,19 @@ export type StartRunResult =
 export type ResumeRunResult =
   | { readonly ok: true; readonly run: RunState }
   | { readonly ok: false; readonly error: string };
+
+export type StoreTradeRejectionCode =
+  | TradeRejectionCode
+  | 'RUN_NOT_ACTIVE'
+  | 'PERSISTENCE_ERROR';
+
+export type SubmitTradeResult =
+  | Extract<TradeResult, { readonly ok: true }>
+  | {
+      readonly ok: false;
+      readonly code: StoreTradeRejectionCode;
+      readonly reason: string;
+    };
 
 export interface GameStoreState {
   readonly hydrated: boolean;
@@ -64,7 +81,10 @@ export interface GameStoreState {
   resumeRun: (runId: string) => Promise<ResumeRunResult>;
   closeActiveView: () => void;
   abandonRun: (runId: string) => Promise<void>;
-  submitTrade: (ticker: string, deltaShares: number) => Promise<TradeResult>;
+  submitTrade: (
+    ticker: string,
+    deltaShares: number,
+  ) => Promise<SubmitTradeResult>;
   nextWeek: () => Promise<AdvanceTurnResult | null>;
   importCustomPack: (rawJsonText: string) => Promise<CustomPackImportResult>;
   removeCustomPack: (packId: string) => Promise<void>;
@@ -81,33 +101,48 @@ function generateDefaultSeed(): string {
   return `seed-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
+function toErrorMessage(err: unknown, fallback: string): string {
+  return err instanceof Error && err.message ? err.message : fallback;
+}
+
 /**
  * Factory creating a thin reactive Zustand store backed by a MarkToMarketDB instance.
- * All accounting and turn-simulation logic is delegated strictly to pure domain functions.
+ * All accounting and turn-simulation logic is delegated strictly to pure domain functions,
+ * and all DB reads/writes are serialized through one self-recovering operation queue.
  */
 export function createGameStore(database: MarkToMarketDB = defaultDb) {
-  let writeQueue: Promise<unknown> = Promise.resolve();
+  let opQueue: Promise<unknown> = Promise.resolve();
   let pendingWrites = 0;
+  let viewToken = 0;
+  const deletedRunIds = new Set<string>();
 
   return create<GameStoreState>((set, get) => {
-    const enqueueWrite = <T>(work: () => Promise<T>): Promise<T> => {
-      pendingWrites += 1;
-      set({ isSaving: true });
+    const enqueueOp = <T>(
+      work: () => Promise<T>,
+      tracksSaving: boolean = true,
+    ): Promise<T> => {
+      if (tracksSaving) {
+        pendingWrites += 1;
+        set({ isSaving: true });
+      }
 
-      const run = writeQueue
+      const run = opQueue
         .catch(() => undefined)
         .then(async () => {
           try {
             return await work();
           } finally {
-            pendingWrites = Math.max(0, pendingWrites - 1);
-            if (pendingWrites === 0) {
-              set({ isSaving: false });
+            if (tracksSaving) {
+              pendingWrites = Math.max(0, pendingWrites - 1);
+              if (pendingWrites === 0) {
+                set({ isSaving: false });
+              }
             }
           }
         });
 
-      writeQueue = run;
+      // Keep the shared queue tail permanently settled so a single rejection never stalls later ops.
+      opQueue = run.catch(() => undefined);
       return run;
     };
 
@@ -117,6 +152,35 @@ export function createGameStore(database: MarkToMarketDB = defaultDb) {
         dbListCompletedRuns(undefined, database),
       ]);
       set({ activeRuns, completedRuns });
+    };
+
+    const resolveLatestRunForOp = async (
+      expectedRunId: string,
+    ): Promise<{ readonly run: RunState; readonly pack: ScenarioPack } | null> => {
+      if (deletedRunIds.has(expectedRunId)) {
+        return null;
+      }
+
+      const stateNow = get();
+      if (
+        stateNow.currentRunId === expectedRunId &&
+        stateNow.currentRun &&
+        stateNow.currentPack
+      ) {
+        return {
+          run: stateNow.currentRun,
+          pack: stateNow.currentPack,
+        };
+      }
+
+      const stored = await dbLoadRun(expectedRunId, database);
+      if (!stored || deletedRunIds.has(expectedRunId)) {
+        return null;
+      }
+      return {
+        run: stored.state,
+        pack: stored.packSnapshot,
+      };
     };
 
     return {
@@ -139,26 +203,27 @@ export function createGameStore(database: MarkToMarketDB = defaultDb) {
         }
         set({ hydrating: true, error: null });
         try {
-          const [profile, storedCustomPacks, activeRuns, completedRuns] =
-            await Promise.all([
-              dbGetProfile(database),
-              dbListCustomPacks(database),
-              dbListActiveRuns(database),
-              dbListCompletedRuns(undefined, database),
-            ]);
+          await enqueueOp(async () => {
+            const [profile, storedCustomPacks, activeRuns, completedRuns] =
+              await Promise.all([
+                dbGetProfile(database),
+                dbListCustomPacks(database),
+                dbListActiveRuns(database),
+                dbListCompletedRuns(undefined, database),
+              ]);
 
-          set({
-            hydrated: true,
-            hydrating: false,
-            error: null,
-            profile,
-            customPacks: storedCustomPacks.map((c) => c.pack),
-            activeRuns,
-            completedRuns,
-          });
+            set({
+              hydrated: true,
+              hydrating: false,
+              error: null,
+              profile,
+              customPacks: storedCustomPacks.map((c) => c.pack),
+              activeRuns,
+              completedRuns,
+            });
+          }, false);
         } catch (err) {
-          const message =
-            err instanceof Error ? err.message : 'Failed to load offline data.';
+          const message = toErrorMessage(err, 'Failed to load offline data.');
           set({
             hydrated: false,
             hydrating: false,
@@ -168,66 +233,92 @@ export function createGameStore(database: MarkToMarketDB = defaultDb) {
       },
 
       startNewRun: async (packId, seed) => {
-        const { bundledPacks, customPacks } = get();
-        const pack =
-          bundledPacks.find((p) => p.packId === packId) ??
-          customPacks.find((p) => p.packId === packId);
-
-        if (!pack) {
-          return {
-            ok: false,
-            error: `Scenario pack "${packId}" was not found.`,
-          };
-        }
-
-        const runId = generateRunId(pack.packId);
-        const resolvedSeed = seed ?? generateDefaultSeed();
-        const runState = createRun(pack, resolvedSeed, runId);
+        const expectedViewToken = ++viewToken;
 
         try {
-          await enqueueWrite(async () => {
+          return await enqueueOp<StartRunResult>(async () => {
+            const { bundledPacks, customPacks } = get();
+            const pack =
+              bundledPacks.find((p) => p.packId === packId) ??
+              customPacks.find((p) => p.packId === packId);
+
+            if (!pack) {
+              return {
+                ok: false,
+                error: `Scenario pack "${packId}" was not found.`,
+              };
+            }
+
+            const runId = generateRunId(pack.packId);
+            const resolvedSeed = seed ?? generateDefaultSeed();
+            const runState = createRun(pack, resolvedSeed, runId);
+
             await dbSaveRun(runState, pack, database);
+
+            if (
+              viewToken === expectedViewToken &&
+              !deletedRunIds.has(runState.runId)
+            ) {
+              set({
+                currentRunId: runState.runId,
+                currentRun: runState,
+                currentPack: pack,
+                error: null,
+              });
+            } else {
+              set({ error: null });
+            }
+
             await refreshRunLists();
+            return { ok: true, run: runState };
           });
-
-          set({
-            currentRunId: runState.runId,
-            currentRun: runState,
-            currentPack: pack,
-            error: null,
-          });
-
-          return { ok: true, run: runState };
         } catch (err) {
-          const message =
-            err instanceof Error ? err.message : 'Failed to create run.';
+          const message = toErrorMessage(err, 'Failed to create run.');
           set({ error: message });
           return { ok: false, error: message };
         }
       },
 
       resumeRun: async (runId) => {
+        const expectedViewToken = ++viewToken;
+
         try {
-          const stored = await dbLoadRun(runId, database);
-          if (!stored) {
-            return { ok: false, error: `Saved run "${runId}" was not found.` };
-          }
-          set({
-            currentRunId: stored.runId,
-            currentRun: stored.state,
-            currentPack: stored.packSnapshot,
-            error: null,
-          });
-          return { ok: true, run: stored.state };
+          return await enqueueOp<ResumeRunResult>(async () => {
+            if (deletedRunIds.has(runId)) {
+              return {
+                ok: false,
+                error: `Saved run "${runId}" was not found.`,
+              };
+            }
+
+            const stored = await dbLoadRun(runId, database);
+            if (!stored || deletedRunIds.has(runId)) {
+              return {
+                ok: false,
+                error: `Saved run "${runId}" was not found.`,
+              };
+            }
+
+            if (viewToken === expectedViewToken) {
+              set({
+                currentRunId: stored.runId,
+                currentRun: stored.state,
+                currentPack: stored.packSnapshot,
+                error: null,
+              });
+            }
+
+            return { ok: true, run: stored.state };
+          }, false);
         } catch (err) {
-          const message =
-            err instanceof Error ? err.message : 'Failed to load saved run.';
+          const message = toErrorMessage(err, 'Failed to load saved run.');
           set({ error: message });
           return { ok: false, error: message };
         }
       },
 
       closeActiveView: () => {
+        viewToken += 1;
         set({
           currentRunId: null,
           currentRun: null,
@@ -236,10 +327,8 @@ export function createGameStore(database: MarkToMarketDB = defaultDb) {
       },
 
       abandonRun: async (runId) => {
-        await enqueueWrite(async () => {
-          await dbDeleteRun(runId, database);
-          await refreshRunLists();
-        });
+        deletedRunIds.add(runId);
+        viewToken += 1;
 
         if (get().currentRunId === runId) {
           set({
@@ -248,81 +337,160 @@ export function createGameStore(database: MarkToMarketDB = defaultDb) {
             currentPack: null,
           });
         }
+
+        try {
+          await enqueueOp(async () => {
+            await dbDeleteRun(runId, database);
+            await refreshRunLists();
+            set({ error: null });
+          });
+        } catch (err) {
+          deletedRunIds.delete(runId);
+          const message = toErrorMessage(err, 'Failed to abandon run.');
+          set({ error: message });
+        }
       },
 
       submitTrade: async (ticker, deltaShares) => {
-        const { currentRun, currentPack } = get();
-        if (!currentRun || !currentPack) {
+        const expectedRunId = get().currentRunId;
+        if (!expectedRunId) {
           return {
             ok: false,
-            code: 'UNKNOWN_TICKER',
+            code: 'RUN_NOT_ACTIVE',
             reason: 'No active run selected.',
           };
         }
 
-        if (currentRun.status !== 'active') {
+        if (deletedRunIds.has(expectedRunId)) {
           return {
             ok: false,
-            code: 'INSOLVENT',
-            reason: `Cannot trade while run status is "${currentRun.status}".`,
+            code: 'RUN_NOT_ACTIVE',
+            reason: 'Run has been abandoned.',
           };
         }
 
-        const tradeResult = executeTrade(currentRun.portfolio, currentPack, {
-          ticker,
-          deltaShares,
-        });
+        const expectedViewToken = viewToken;
 
-        if (!tradeResult.ok) {
-          return tradeResult;
+        try {
+          return await enqueueOp<SubmitTradeResult>(async () => {
+            const latest = await resolveLatestRunForOp(expectedRunId);
+            if (!latest) {
+              return {
+                ok: false,
+                code: 'RUN_NOT_ACTIVE',
+                reason: 'No active run selected.',
+              };
+            }
+
+            const { run, pack } = latest;
+            if (run.status !== 'active') {
+              return {
+                ok: false,
+                code: 'RUN_NOT_ACTIVE',
+                reason: `Cannot trade while run status is "${run.status}".`,
+              };
+            }
+
+            const tradeResult = executeTrade(run.portfolio, pack, {
+              ticker,
+              deltaShares,
+            });
+
+            if (!tradeResult.ok) {
+              return tradeResult;
+            }
+
+            const updatedRun: RunState = {
+              ...run,
+              portfolio: tradeResult.state,
+            };
+
+            // Write-first: persist to IndexedDB before committing store state.
+            await dbSaveRun(updatedRun, pack, database);
+
+            if (
+              viewToken === expectedViewToken &&
+              get().currentRunId === expectedRunId &&
+              !deletedRunIds.has(expectedRunId)
+            ) {
+              set({ currentRun: updatedRun, error: null });
+            } else {
+              set({ error: null });
+            }
+
+            await refreshRunLists();
+            return tradeResult;
+          });
+        } catch (err) {
+          const message = toErrorMessage(err, 'Failed to save trade.');
+          set({ error: message });
+          return {
+            ok: false,
+            code: 'PERSISTENCE_ERROR',
+            reason: message,
+          };
         }
-
-        const updatedRun: RunState = {
-          ...currentRun,
-          portfolio: tradeResult.state,
-        };
-        set({ currentRun: updatedRun, error: null });
-
-        await enqueueWrite(async () => {
-          await dbSaveRun(updatedRun, currentPack, database);
-          await refreshRunLists();
-        });
-
-        return tradeResult;
       },
 
       nextWeek: async () => {
-        const { currentRun, currentPack } = get();
-        if (!currentRun || !currentPack) {
+        const expectedRunId = get().currentRunId;
+        if (!expectedRunId || deletedRunIds.has(expectedRunId)) {
           return null;
         }
 
-        const step = advanceTurn(currentRun, currentPack);
-        if (!step.advanced) {
-          return step;
+        const expectedViewToken = viewToken;
+
+        try {
+          return await enqueueOp<AdvanceTurnResult | null>(async () => {
+            const latest = await resolveLatestRunForOp(expectedRunId);
+            if (!latest) {
+              return null;
+            }
+
+            const { run, pack } = latest;
+            const step = advanceTurn(run, pack);
+            if (!step.advanced) {
+              return step;
+            }
+
+            const transitionedOffActive =
+              run.status === 'active' && step.state.status !== 'active';
+
+            let updatedProfile: PlayerProfile | null = null;
+
+            // Write-first: persist atomically before committing in-memory store state.
+            if (transitionedOffActive) {
+              const summary = computeRunSummary(step.state, pack);
+              const completion = await dbSaveRunAndRecordCompletion(
+                step.state,
+                pack,
+                summary,
+                database,
+              );
+              updatedProfile = completion.profile;
+            } else {
+              await dbSaveRun(step.state, pack, database);
+            }
+
+            const canUpdateActiveView =
+              viewToken === expectedViewToken &&
+              get().currentRunId === expectedRunId &&
+              !deletedRunIds.has(expectedRunId);
+
+            set((prev) => ({
+              error: null,
+              profile: updatedProfile ?? prev.profile,
+              currentRun: canUpdateActiveView ? step.state : prev.currentRun,
+            }));
+
+            await refreshRunLists();
+            return step;
+          });
+        } catch (err) {
+          const message = toErrorMessage(err, 'Failed to advance week.');
+          set({ error: message });
+          return null;
         }
-
-        const transitionedOffActive =
-          currentRun.status === 'active' && step.state.status !== 'active';
-
-        set({ currentRun: step.state, error: null });
-
-        await enqueueWrite(async () => {
-          await dbSaveRun(step.state, currentPack, database);
-          if (transitionedOffActive) {
-            const summary = computeRunSummary(step.state, currentPack);
-            const updatedProfile = await dbRecordRunCompletion(
-              currentPack.packId,
-              step.state.status,
-              summary,
-              database,
-            );
-            set({ profile: updatedProfile });
-          }
-          await refreshRunLists();
-        });
-
-        return step;
       },
 
       importCustomPack: async (rawJsonText) => {
@@ -337,7 +505,7 @@ export function createGameStore(database: MarkToMarketDB = defaultDb) {
         }
 
         try {
-          await enqueueWrite(async () => {
+          return await enqueueOp<CustomPackImportResult>(async () => {
             await dbSaveCustomPack(
               validation.pack,
               validation.normalizedJson,
@@ -345,40 +513,53 @@ export function createGameStore(database: MarkToMarketDB = defaultDb) {
             );
             const allCustom = await dbListCustomPacks(database);
             set({ customPacks: allCustom.map((c) => c.pack), error: null });
+            return validation;
           });
-
-          return validation;
         } catch (err) {
-          const message =
-            err instanceof Error ? err.message : 'Failed to save custom pack.';
+          const message = toErrorMessage(err, 'Failed to save custom pack.');
           set({ error: message });
           return { ok: false, error: message };
         }
       },
 
       removeCustomPack: async (packId) => {
-        await enqueueWrite(async () => {
-          await dbDeleteCustomPack(packId, database);
-          const allCustom = await dbListCustomPacks(database);
-          set({ customPacks: allCustom.map((c) => c.pack), error: null });
-        });
+        try {
+          await enqueueOp(async () => {
+            await dbDeleteCustomPack(packId, database);
+            const allCustom = await dbListCustomPacks(database);
+            set({ customPacks: allCustom.map((c) => c.pack), error: null });
+          });
+        } catch (err) {
+          const message = toErrorMessage(err, 'Failed to remove custom pack.');
+          set({ error: message });
+        }
       },
 
       dismissNudge: async (nudgeId) => {
-        await enqueueWrite(async () => {
-          const updatedProfile = await dbDismissNudge(nudgeId, database);
-          set({ profile: updatedProfile });
-        });
+        try {
+          await enqueueOp(async () => {
+            const updatedProfile = await dbDismissNudge(nudgeId, database);
+            set({ profile: updatedProfile, error: null });
+          });
+        } catch (err) {
+          const message = toErrorMessage(err, 'Failed to dismiss nudge.');
+          set({ error: message });
+        }
       },
 
       updateSettings: async (partial) => {
-        await enqueueWrite(async () => {
-          const updatedProfile = await dbUpdateProfileSettings(
-            partial,
-            database,
-          );
-          set({ profile: updatedProfile });
-        });
+        try {
+          await enqueueOp(async () => {
+            const updatedProfile = await dbUpdateProfileSettings(
+              partial,
+              database,
+            );
+            set({ profile: updatedProfile, error: null });
+          });
+        } catch (err) {
+          const message = toErrorMessage(err, 'Failed to update settings.');
+          set({ error: message });
+        }
       },
     };
   });

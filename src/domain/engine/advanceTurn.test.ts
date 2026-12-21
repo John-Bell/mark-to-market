@@ -386,4 +386,191 @@ describe('Unified Weekly Turn Orchestrator', () => {
     expect(summary.finalAumPence).toBeLessThan(7_000_000);
     expect(summary.aumChangePct).toBeLessThan(-30);
   });
+
+  it('never emits -0 (Object.is deep equality across JSON round-trip) across chop regime, zero-crossing shocks, and zero-redemption misses', () => {
+    const assertObjectIsDeepEqual = (
+      actual: unknown,
+      expected: unknown,
+      path = '$',
+    ): void => {
+      if (typeof actual === 'number' || typeof expected === 'number') {
+        if (!Object.is(actual, expected)) {
+          throw new Error(
+            `Object.is mismatch at ${path}: actual=${Object.is(actual, -0) ? '-0' : String(actual)} vs expected=${Object.is(expected, -0) ? '-0' : String(expected)}`,
+          );
+        }
+        return;
+      }
+      if (Array.isArray(actual) && Array.isArray(expected)) {
+        expect(actual.length, `${path}.length`).toBe(expected.length);
+        for (let i = 0; i < actual.length; i += 1) {
+          assertObjectIsDeepEqual(actual[i], expected[i], `${path}[${i}]`);
+        }
+        return;
+      }
+      if (
+        actual !== null &&
+        expected !== null &&
+        typeof actual === 'object' &&
+        typeof expected === 'object'
+      ) {
+        const actualKeys = Object.keys(actual as Record<string, unknown>).sort();
+        const expectedKeys = Object.keys(
+          expected as Record<string, unknown>,
+        ).sort();
+        expect(actualKeys, `${path} keys`).toEqual(expectedKeys);
+        for (const key of actualKeys) {
+          assertObjectIsDeepEqual(
+            (actual as Record<string, unknown>)[key],
+            (expected as Record<string, unknown>)[key],
+            `${path}.${key}`,
+          );
+        }
+        return;
+      }
+      expect(actual, path).toBe(expected);
+    };
+
+    // Custom pack with 100% chop regime (marketDriftPct: 0), zero-crossing catalyst shock [-0.004, 0.004],
+    // and enableRedemptions: true with redemptionPctOnMiss: 0
+    const zeroTrapPack = createFixturePack({
+      mechanics: {
+        allowShorting: true,
+        maxLeverage: 2.0,
+        enableBorrowFees: true,
+        enableDividends: false,
+        enableSqueezes: false,
+        enableRedemptions: true,
+        commissionBps: 0,
+        marginInterestAprPct: 0,
+        liquidationSlippagePct: 4,
+        liquidationTargetBufferPct: 5,
+      },
+      rules: {
+        totalWeeks: 26,
+        startingCash: 100_000,
+        currencySymbol: '£',
+        initialMarginPct: 50,
+        maintenanceMarginPct: 25,
+        quarterlyHurdlePct: 50, // Guarantees Q1 miss at Week 13 with 0% redemption
+        redemptionPctOnMiss: 0,
+        shutdownFloorPct: 10,
+      },
+      marketModel: {
+        regimeWeights: {
+          grindUp: 0,
+          chop: 1,
+          riskOff: 0,
+          squeezeMania: 0,
+        },
+        regimeStickiness: 1,
+        minRegimeDurationWeeks: 26,
+      },
+      companies: [
+        {
+          id: 'zero-trap-co',
+          ticker: 'ZERO',
+          name: 'Zero Crossing Plc',
+          sector: 'Industrials',
+          archetype: 'cyclical',
+          initialPrice: 100,
+          weeklyDividend: 0,
+          weeklyVolatilityPct: 0.001, // Tiny vol frequently rounds near -0.00%
+          beta: 0.001,
+          baseBorrowRatePct: 1,
+          squeezeRisk: 'none',
+          summary: 'Stock tuned to exercise zero-rounding paths.',
+        },
+      ],
+      catalystPool: [
+        {
+          id: 'tiny-zero-cross',
+          targetArchetype: 'cyclical',
+          headline: 'Inline Trading Update',
+          previewReport: 'Company expected to reiterate guidance.',
+          whyItMoved: 'Results came in exactly inline.',
+          priceShockRangePct: [-0.004, 0.004],
+          borrowSpikeRangePct: [0, 0.04],
+          telegraphWeeks: 1,
+        },
+      ],
+      guaranteedCatalysts: [
+        {
+          catalystId: 'tiny-zero-cross',
+          windowWeeks: [2, 4],
+        },
+      ],
+    });
+
+    let zeroRedemptionChecked = false;
+    let zeroShockChecked = false;
+
+    for (let s = 0; s < 15; s += 1) {
+      let state = createRun(zeroTrapPack, `neg-zero-seed-${s}`, `run-nz-${s}`);
+      assertObjectIsDeepEqual(state, JSON.parse(JSON.stringify(state)));
+
+      for (let w = 1; w <= 13 && state.status === 'active'; w += 1) {
+        const res = advanceTurn(state, zeroTrapPack);
+        state = res.state;
+        assertObjectIsDeepEqual(state, JSON.parse(JSON.stringify(state)));
+        assertObjectIsDeepEqual(
+          res.report,
+          JSON.parse(JSON.stringify(res.report)),
+        );
+
+        if (res.report?.catalystsResolved.length) {
+          for (const cat of res.report.catalystsResolved) {
+            if (cat.shockPct === 0) {
+              expect(Object.is(cat.shockPct, 0)).toBe(true);
+              zeroShockChecked = true;
+            }
+          }
+        }
+
+        if (w === 13 && res.report?.redemptionEvent) {
+          expect(res.report.redemptionEvent.outcome).toBe('redemption');
+          expect(Object.is(res.report.redemptionEvent.cashFlowPence, 0)).toBe(
+            true,
+          );
+          expect(res.report.redemptionEvent.triggeredLiquidation).toBe(false);
+          zeroRedemptionChecked = true;
+        }
+      }
+    }
+
+    expect(zeroRedemptionChecked).toBe(true);
+    expect(zeroShockChecked).toBe(true);
+  });
+
+  it('clears exDivNextWeek flags on terminal-turn snapshots', () => {
+    const desk04 = getPackById('desk04-full-desk')!;
+    const initial = createRun(desk04, 'terminal-exdiv-seed', 'run-term-exdiv');
+
+    // Force an ex-div flag on Week 1 and trigger immediate shutdown termination
+    const shutdownOnExDiv = {
+      ...initial,
+      portfolio: {
+        ...initial.portfolio,
+        cashPence: 1_000_000, // Well below 20% shutdown floor
+      },
+      dividendSchedule: {
+        ...initial.dividendSchedule,
+        SEVN: {
+          exDivNextWeek: true,
+          upcomingDividendPence: 100,
+          nextExDivWeek: 1,
+          cadenceWeeks: 4,
+        },
+      },
+    };
+
+    const terminated = advanceTurn(shutdownOnExDiv, desk04);
+    expect(terminated.advanced).toBe(true);
+    expect(terminated.state.status).toBe('shutdown');
+    for (const info of Object.values(terminated.state.dividendSchedule)) {
+      expect(info.exDivNextWeek).toBe(false);
+      expect(info.upcomingDividendPence).toBe(0);
+      expect(info.nextExDivWeek).toBeNull();
+    }
+  });
 });

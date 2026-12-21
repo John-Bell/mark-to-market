@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createFixturePack } from '../domain/__tests__/fixtures';
 import { advanceTurn, computeRunSummary, createRun } from '../domain/engine';
 import { getPackById } from '../packs';
@@ -17,6 +17,7 @@ import {
   recordRunCompletion,
   saveCustomPack,
   saveRun,
+  saveRunAndRecordCompletion,
   updateProfileSettings,
 } from './index';
 
@@ -187,5 +188,60 @@ describe('Dexie.js Offline Database & Repositories', () => {
     const loaded = await loadRun('run-rapid', testDb);
     expect(loaded?.state.weeksCompleted).toBe(5);
     expect(loaded?.state.week).toBe(6);
+  });
+
+  it('commits terminal run and profile completion atomically via saveRunAndRecordCompletion, and rolls back both on failure', async () => {
+    const testDb = createTestDb();
+    const desk01 = getPackById('desk01-going-short')!;
+    let state = createRun(desk01, 'atomic-seed', 'run-atomic');
+
+    // Play to week 10 (pre-final active state) and persist
+    for (let i = 0; i < 9; i += 1) {
+      state = advanceTurn(state, desk01).state;
+    }
+    expect(state.status).toBe('active');
+    await saveRun(state, desk01, testDb);
+    const initialProfile = await getProfile(testDb);
+    expect(initialProfile.completedPackIds).toEqual([]);
+
+    // Compute final terminal state
+    const terminalState = advanceTurn(state, desk01).state;
+    expect(terminalState.status).not.toBe('active');
+    const summary = computeRunSummary(terminalState, desk01);
+
+    // Inject a failure during profile.put AFTER runs.put has executed inside the rw tx
+    const profilePutSpy = vi
+      .spyOn(testDb.profile, 'put')
+      .mockRejectedValueOnce(new Error('Simulated profile commit failure'));
+
+    await expect(
+      saveRunAndRecordCompletion(terminalState, desk01, summary, testDb),
+    ).rejects.toThrow('Simulated profile commit failure');
+    profilePutSpy.mockRestore();
+
+    // Both tables MUST be rolled back to pre-transaction state
+    const afterFailedRun = await loadRun('run-atomic', testDb);
+    expect(afterFailedRun?.state.status).toBe('active');
+    expect(afterFailedRun?.state.weeksCompleted).toBe(9);
+
+    const afterFailedProfile = await getProfile(testDb);
+    expect(afterFailedProfile.completedPackIds).toEqual([]);
+    expect(afterFailedProfile.bestGradeByPack['desk01-going-short']).toBeUndefined();
+
+    // Retrying without injected error commits both run and profile atomically
+    const committed = await saveRunAndRecordCompletion(
+      terminalState,
+      desk01,
+      summary,
+      testDb,
+    );
+    expect(committed.run.status).toBe(terminalState.status);
+    expect(committed.profile.completedPackIds).toContain('desk01-going-short');
+    expect(committed.profile.bestGradeByPack['desk01-going-short']).toBe(
+      summary.grade,
+    );
+
+    const persistedRun = await loadRun('run-atomic', testDb);
+    expect(persistedRun?.state.status).toBe(terminalState.status);
   });
 });

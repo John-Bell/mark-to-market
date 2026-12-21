@@ -1,3 +1,4 @@
+import { normalizeZero, roundPct2 } from '../accounting/money';
 import { nextFloat, nextInt, nextRange, pickOne, type RngState } from '../rng';
 import type {
   CatalystTemplate,
@@ -411,7 +412,7 @@ export function resolveCatalystsForWeek(
       item.priceShockRangePct[1],
     );
     currentRng = shockDraw.next;
-    const shockPct = Math.round(shockDraw.value * 100) / 100;
+    const shockPct = roundPct2(shockDraw.value);
 
     let borrowSpikePct = 0;
     if (item.borrowSpikeRangePct) {
@@ -421,7 +422,7 @@ export function resolveCatalystsForWeek(
         item.borrowSpikeRangePct[1],
       );
       currentRng = spikeDraw.next;
-      borrowSpikePct = Math.round(spikeDraw.value * 10) / 10;
+      borrowSpikePct = normalizeZero(Math.round(spikeDraw.value * 10) / 10);
     }
 
     resolved.push({

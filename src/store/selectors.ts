@@ -10,10 +10,14 @@ import {
   maintenanceMarginRequiredPence,
   majorToPence,
   marginCushionPct,
+  normalizeZero,
   previewTrade,
+  roundPct2,
   singleStockLiquidationPrice,
   smvPence,
+  type PortfolioMetricsSnapshot,
   type TradePreview,
+  type TradeRejectionCode,
   type WeeklyCarryEstimate,
 } from '../domain/accounting';
 import {
@@ -104,10 +108,23 @@ export interface TurnWarning {
   readonly message: string;
 }
 
-function roundPct2(value: number): number {
-  const r = Math.round(value * 100) / 100;
-  return r === 0 ? 0 : r;
-}
+export type TradePreviewRejectionCode = TradeRejectionCode | 'RUN_NOT_ACTIVE';
+
+export type TradePreviewViewModel =
+  | (Extract<TradePreview, { readonly ok: true }> & {
+      readonly exDivThisTurn: boolean;
+      readonly upcomingDividendCashFlowPence: number;
+      readonly upcomingDividendCashFlowDeltaPence: number;
+    })
+  | {
+      readonly ok: false;
+      readonly code: TradePreviewRejectionCode;
+      readonly reason: string;
+      readonly before: PortfolioMetricsSnapshot;
+      readonly exDivThisTurn: boolean;
+      readonly upcomingDividendCashFlowPence: number;
+      readonly upcomingDividendCashFlowDeltaPence: number;
+    };
 
 export function selectPortfolioMetrics(
   run: RunState,
@@ -258,8 +275,54 @@ export function selectTradePreview(
   pack: ScenarioPack,
   ticker: string,
   deltaShares: number,
-): TradePreview {
-  return previewTrade(run.portfolio, pack, { ticker, deltaShares });
+): TradePreviewViewModel {
+  if (run.status !== 'active') {
+    const baseline = previewTrade(run.portfolio, pack, {
+      ticker,
+      deltaShares: 0,
+    });
+    return {
+      ok: false,
+      code: 'RUN_NOT_ACTIVE',
+      reason: `Cannot trade while run status is "${run.status}".`,
+      before: baseline.before,
+      exDivThisTurn: false,
+      upcomingDividendCashFlowPence: 0,
+      upcomingDividendCashFlowDeltaPence: 0,
+    };
+  }
+
+  const divInfo = run.dividendSchedule[ticker];
+  const exDivThisTurn =
+    pack.mechanics.enableDividends &&
+    Boolean(divInfo?.exDivNextWeek) &&
+    (divInfo?.upcomingDividendPence ?? 0) > 0;
+  const divPerSharePence = exDivThisTurn
+    ? (divInfo?.upcomingDividendPence ?? 0)
+    : 0;
+
+  const preview = previewTrade(run.portfolio, pack, { ticker, deltaShares });
+  if (!preview.ok) {
+    const currentShares = run.portfolio.positions[ticker]?.shares ?? 0;
+    return {
+      ...preview,
+      exDivThisTurn,
+      upcomingDividendCashFlowPence: normalizeZero(
+        currentShares * divPerSharePence,
+      ),
+      upcomingDividendCashFlowDeltaPence: 0,
+    };
+  }
+
+  const postShares = preview.nextState.positions[ticker]?.shares ?? 0;
+  return {
+    ...preview,
+    exDivThisTurn,
+    upcomingDividendCashFlowPence: normalizeZero(postShares * divPerSharePence),
+    upcomingDividendCashFlowDeltaPence: normalizeZero(
+      deltaShares * divPerSharePence,
+    ),
+  };
 }
 
 export function selectCurrentSummary(

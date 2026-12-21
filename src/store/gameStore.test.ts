@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto';
-import { afterEach, describe, expect, it } from 'vitest';
-import { loadRun, MarkToMarketDB } from '../db';
+import Dexie from 'dexie';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { getProfile, loadRun, MarkToMarketDB } from '../db';
 import { createFixturePackInput } from '../domain/__tests__/fixtures';
 import { getPackById } from '../packs';
 import {
@@ -296,5 +297,341 @@ describe('Zustand GameStore & View-Model Selectors', () => {
     )!;
     expect(exDivWarn.ticker).toBe('SEVN');
     expect(exDivWarn.message).toContain('£1000.00');
+  });
+
+  it('prevents submitTrade + abandonRun races from resurrecting a deleted run', async () => {
+    const testDb = createTestDb();
+    const store = createGameStore(testDb);
+    await store.getState().hydrate();
+
+    // Case 1: submitTrade is actively awaiting DB write when abandonRun fires
+    const started1 = await store
+      .getState()
+      .startNewRun('desk01-going-short', 'abandon-race-1');
+    expect(started1.ok).toBe(true);
+    if (!started1.ok) return;
+    const runId1 = started1.run.runId;
+
+    let releaseTradeTx!: () => void;
+    let tradeTxEntered!: () => void;
+    const tradeTxEnteredPromise = new Promise<void>((resolve) => {
+      tradeTxEntered = resolve;
+    });
+    const tradeTxReleasePromise = new Promise<void>((resolve) => {
+      releaseTradeTx = resolve;
+    });
+    const origTransaction = testDb.transaction.bind(testDb);
+    const txSpy = vi.spyOn(testDb, 'transaction').mockImplementationOnce(((
+      ...args: unknown[]
+    ) =>
+      new Dexie.Promise<unknown>((resolve, reject) => {
+        tradeTxEntered();
+        void tradeTxReleasePromise.then(() => {
+          (origTransaction as (...a: unknown[]) => Promise<unknown>)(
+            ...args,
+          ).then(resolve, reject);
+        });
+      })) as typeof testDb.transaction);
+
+    const tradePromise = store.getState().submitTrade('SEVN', 200);
+    await tradeTxEnteredPromise;
+
+    // Abandon while submitTrade's persistence is still in flight
+    const abandonPromise = store.getState().abandonRun(runId1);
+    // Active view clears synchronously
+    expect(store.getState().currentRunId).toBeNull();
+    expect(store.getState().currentRun).toBeNull();
+    expect(store.getState().currentPack).toBeNull();
+
+    releaseTradeTx();
+    await Promise.all([tradePromise, abandonPromise]);
+    txSpy.mockRestore();
+
+    expect(await loadRun(runId1, testDb)).toBeNull();
+    expect(store.getState().activeRuns).toHaveLength(0);
+    expect(store.getState().currentRunId).toBeNull();
+
+    // Case 2: abandonRun followed immediately by submitTrade and nextWeek
+    const started2 = await store
+      .getState()
+      .startNewRun('desk01-going-short', 'abandon-race-2');
+    expect(started2.ok).toBe(true);
+    if (!started2.ok) return;
+    const runId2 = started2.run.runId;
+
+    const abandon2 = store.getState().abandonRun(runId2);
+    const lateTrade = store.getState().submitTrade('SEVN', 100);
+    const lateNext = store.getState().nextWeek();
+
+    const [, lateTradeRes, lateNextRes] = await Promise.all([
+      abandon2,
+      lateTrade,
+      lateNext,
+    ]);
+
+    expect(lateTradeRes.ok).toBe(false);
+    expect(lateNextRes).toBeNull();
+    expect(await loadRun(runId2, testDb)).toBeNull();
+    expect(store.getState().activeRuns).toHaveLength(0);
+    expect(store.getState().currentRun).toBeNull();
+  });
+
+  it('serializes submitTrade -> closeActiveView -> resumeRun so resumeRun returns post-trade state', async () => {
+    const testDb = createTestDb();
+    const store = createGameStore(testDb);
+    await store.getState().hydrate();
+
+    const started = await store
+      .getState()
+      .startNewRun('desk01-going-short', 'close-resume-seed');
+    expect(started.ok).toBe(true);
+    if (!started.ok) return;
+    const runId = started.run.runId;
+
+    // Queue submitTrade without awaiting, immediately close view, then resume same run
+    const tradePromise = store.getState().submitTrade('SEVN', 500);
+    store.getState().closeActiveView();
+    expect(store.getState().currentRunId).toBeNull();
+
+    const resumed = await store.getState().resumeRun(runId);
+    const tradeResult = await tradePromise;
+
+    expect(tradeResult.ok).toBe(true);
+    expect(resumed.ok).toBe(true);
+    if (!resumed.ok) return;
+
+    expect(resumed.run.portfolio.positions['SEVN']?.shares).toBe(500);
+    expect(store.getState().currentRunId).toBe(runId);
+    expect(
+      store.getState().currentRun?.portfolio.positions['SEVN']?.shares,
+    ).toBe(500);
+  });
+
+  it('does not hijack the Home view when closeActiveView is called while startNewRun is awaiting persistence', async () => {
+    const testDb = createTestDb();
+    const store = createGameStore(testDb);
+    await store.getState().hydrate();
+
+    let releaseStartTx!: () => void;
+    let startTxEntered!: () => void;
+    const startTxEnteredPromise = new Promise<void>((resolve) => {
+      startTxEntered = resolve;
+    });
+    const startTxReleasePromise = new Promise<void>((resolve) => {
+      releaseStartTx = resolve;
+    });
+    const origTransaction = testDb.transaction.bind(testDb);
+    const txSpy = vi.spyOn(testDb, 'transaction').mockImplementationOnce(((
+      ...args: unknown[]
+    ) =>
+      new Dexie.Promise<unknown>((resolve, reject) => {
+        startTxEntered();
+        void startTxReleasePromise.then(() => {
+          (origTransaction as (...a: unknown[]) => Promise<unknown>)(
+            ...args,
+          ).then(resolve, reject);
+        });
+      })) as typeof testDb.transaction);
+
+    const startPromise = store
+      .getState()
+      .startNewRun('desk01-going-short', 'home-hijack-seed');
+    await startTxEnteredPromise;
+
+    // User navigates back to Home while IndexedDB persistence is still pending
+    store.getState().closeActiveView();
+
+    releaseStartTx();
+    const started = await startPromise;
+    txSpy.mockRestore();
+
+    expect(started.ok).toBe(true);
+    // Home view must remain clear (not hijacked by the completed startNewRun)
+    expect(store.getState().currentRunId).toBeNull();
+    expect(store.getState().currentRun).toBeNull();
+    expect(store.getState().currentPack).toBeNull();
+    // Run was still safely saved and listed under activeRuns
+    expect(store.getState().activeRuns).toHaveLength(1);
+  });
+
+  it('handles Dexie rejections on submitTrade and nextWeek without corrupting state or stalling the queue', async () => {
+    const testDb = createTestDb();
+    const store = createGameStore(testDb);
+    await store.getState().hydrate();
+
+    const started = await store
+      .getState()
+      .startNewRun('desk01-going-short', 'dexie-fail-seed');
+    expect(started.ok).toBe(true);
+    if (!started.ok) return;
+    const runId = started.run.runId;
+
+    const initialRun = store.getState().currentRun!;
+
+    // 1. Simulated Dexie failure on submitTrade
+    const tradeFailSpy = vi
+      .spyOn(testDb.runs, 'put')
+      .mockRejectedValueOnce(new Error('Simulated trade QuotaExceededError'));
+
+    const failedTrade = await store.getState().submitTrade('SEVN', 200);
+    tradeFailSpy.mockRestore();
+
+    expect(failedTrade.ok).toBe(false);
+    expect(store.getState().error).toContain('Simulated trade QuotaExceededError');
+    expect(store.getState().isSaving).toBe(false);
+    expect(store.getState().currentRun).toEqual(initialRun);
+    expect((await loadRun(runId, testDb))?.state).toEqual(initialRun);
+
+    // Queue must recover cleanly: next submitTrade succeeds
+    const recoveredTrade = await store.getState().submitTrade('SEVN', 200);
+    expect(recoveredTrade.ok).toBe(true);
+    expect(store.getState().error).toBeNull();
+    expect(
+      store.getState().currentRun?.portfolio.positions['SEVN']?.shares,
+    ).toBe(200);
+
+    const preNextWeekRun = store.getState().currentRun!;
+
+    // 2. Simulated Dexie failure on nextWeek
+    const nextFailSpy = vi
+      .spyOn(testDb.runs, 'put')
+      .mockRejectedValueOnce(new Error('Simulated nextWeek write failure'));
+
+    const failedStep = await store.getState().nextWeek();
+    nextFailSpy.mockRestore();
+
+    expect(failedStep).toBeNull();
+    expect(store.getState().error).toContain('Simulated nextWeek write failure');
+    expect(store.getState().isSaving).toBe(false);
+    expect(store.getState().currentRun).toEqual(preNextWeekRun);
+    expect((await loadRun(runId, testDb))?.state).toEqual(preNextWeekRun);
+
+    // Queue must recover cleanly: next nextWeek succeeds
+    const recoveredStep = await store.getState().nextWeek();
+    expect(recoveredStep?.advanced).toBe(true);
+    expect(store.getState().error).toBeNull();
+    expect(store.getState().currentRun?.week).toBe(2);
+    expect((await loadRun(runId, testDb))?.state.week).toBe(2);
+  });
+
+  it('rolls back both run and profile cleanly when atomic final-week completion fails in nextWeek', async () => {
+    const testDb = createTestDb();
+    const store = createGameStore(testDb);
+    await store.getState().hydrate();
+
+    const started = await store
+      .getState()
+      .startNewRun('desk01-going-short', 'atomic-store-seed');
+    expect(started.ok).toBe(true);
+    if (!started.ok) return;
+    const runId = started.run.runId;
+
+    // Advance 9 weeks (Desk 1 has 10 weeks total)
+    for (let i = 0; i < 9; i += 1) {
+      const step = await store.getState().nextWeek();
+      expect(step?.advanced).toBe(true);
+    }
+
+    const week10PreState = store.getState().currentRun!;
+    expect(week10PreState.status).toBe('active');
+    expect(week10PreState.weeksCompleted).toBe(9);
+
+    // Fail profile.put on the terminal week inside the atomic rw transaction
+    const profileSpy = vi
+      .spyOn(testDb.profile, 'put')
+      .mockRejectedValueOnce(new Error('Simulated atomic profile failure'));
+
+    const failedFinal = await store.getState().nextWeek();
+    profileSpy.mockRestore();
+
+    expect(failedFinal).toBeNull();
+    expect(store.getState().error).toContain('Simulated atomic profile failure');
+    expect(store.getState().currentRun).toEqual(week10PreState);
+    expect(store.getState().profile.completedPackIds).toEqual([]);
+
+    // IndexedDB must also be untouched across both tables
+    const persistedRun = await loadRun(runId, testDb);
+    expect(persistedRun?.state.status).toBe('active');
+    expect(persistedRun?.state.weeksCompleted).toBe(9);
+    const persistedProfile = await getProfile(testDb);
+    expect(persistedProfile.completedPackIds).toEqual([]);
+
+    // Retrying final week now succeeds atomically
+    const finalStep = await store.getState().nextWeek();
+    expect(finalStep?.advanced).toBe(true);
+    expect(store.getState().error).toBeNull();
+    expect(store.getState().currentRun?.status).not.toBe('active');
+    expect(store.getState().profile.completedPackIds).toContain(
+      'desk01-going-short',
+    );
+  });
+
+  it('surfaces ex-div cash flow separately from weeklyCarryPence and guards terminal runs in selectTradePreview', async () => {
+    const testDb = createTestDb();
+    const store = createGameStore(testDb);
+    await store.getState().hydrate();
+
+    const desk04 = getPackById('desk04-full-desk')!;
+    const started = await store
+      .getState()
+      .startNewRun(desk04.packId, 'preview-exdiv-seed');
+    expect(started.ok).toBe(true);
+    if (!started.ok) return;
+
+    const baseRun = store.getState().currentRun!;
+    const exDivRun = {
+      ...baseRun,
+      dividendSchedule: {
+        ...baseRun.dividendSchedule,
+        SEVN: {
+          exDivNextWeek: true,
+          upcomingDividendPence: 100,
+          nextExDivWeek: baseRun.week,
+          cadenceWeeks: 4,
+        },
+      },
+    };
+    const nonExDivRun = {
+      ...baseRun,
+      dividendSchedule: {
+        ...baseRun.dividendSchedule,
+        SEVN: {
+          exDivNextWeek: false,
+          upcomingDividendPence: 0,
+          nextExDivWeek: baseRun.week + 2,
+          cadenceWeeks: 4,
+        },
+      },
+    };
+
+    // Shorting 500 SEVN on an ex-div week exposes -50,000p dividend cash flow,
+    // without polluting weeklyCarryPence (margin interest + borrow fees only).
+    const exDivShort = selectTradePreview(exDivRun, desk04, 'SEVN', -500);
+    const nonExDivShort = selectTradePreview(nonExDivRun, desk04, 'SEVN', -500);
+    expect(exDivShort.ok).toBe(true);
+    expect(nonExDivShort.ok).toBe(true);
+    if (!exDivShort.ok || !nonExDivShort.ok) return;
+
+    expect(exDivShort.exDivThisTurn).toBe(true);
+    expect(exDivShort.upcomingDividendCashFlowPence).toBe(-50_000);
+    expect(exDivShort.upcomingDividendCashFlowDeltaPence).toBe(-50_000);
+    expect(exDivShort.after.weeklyCarryPence).toBe(
+      nonExDivShort.after.weeklyCarryPence,
+    );
+    expect(nonExDivShort.exDivThisTurn).toBe(false);
+    expect(nonExDivShort.upcomingDividendCashFlowPence).toBe(0);
+
+    // Terminal run must be rejected by selectTradePreview
+    const endedRun = {
+      ...exDivRun,
+      status: 'won' as const,
+    };
+    const blockedPreview = selectTradePreview(endedRun, desk04, 'SEVN', 100);
+    expect(blockedPreview.ok).toBe(false);
+    if (!blockedPreview.ok) {
+      expect(blockedPreview.code).toBe('RUN_NOT_ACTIVE');
+      expect(blockedPreview.exDivThisTurn).toBe(false);
+      expect(blockedPreview.upcomingDividendCashFlowPence).toBe(0);
+    }
   });
 });

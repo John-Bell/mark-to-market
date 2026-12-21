@@ -1,5 +1,5 @@
 import type { ScenarioPack } from '../schema/scenarioPack';
-import { roundPence } from './money';
+import { formatCurrencyPence, roundPence } from './money';
 import {
   cashDebitPence,
   equityPence,
@@ -227,18 +227,18 @@ export function executeTrade(
       return {
         ok: false,
         code: 'INSUFFICIENT_MARGIN',
-        reason: `Post-trade equity (${postEquity}p) is below required initial margin (${ruleImRequired}p).`,
+        reason: `Post-trade equity (${formatCurrencyPence(postEquity, pack.rules.currencySymbol)}) is below required initial margin (${formatCurrencyPence(ruleImRequired, pack.rules.currencySymbol)}).`,
       };
     }
 
-    if (
-      postGmv > pack.mechanics.maxLeverage * postEquity ||
-      postEquity < effectiveImRequired
-    ) {
+    const maxAllowedGmvPence = Math.floor(
+      postEquity * pack.mechanics.maxLeverage + 1e-6,
+    );
+    if (postGmv > maxAllowedGmvPence || postEquity < effectiveImRequired) {
       return {
         ok: false,
         code: 'LEVERAGE_EXCEEDED',
-        reason: `Post-trade gross exposure (${postGmv}p) exceeds max leverage (${pack.mechanics.maxLeverage}x) on equity (${postEquity}p).`,
+        reason: `Post-trade gross exposure (${formatCurrencyPence(postGmv, pack.rules.currencySymbol)}) exceeds max leverage (${pack.mechanics.maxLeverage}x) on equity (${formatCurrencyPence(postEquity, pack.rules.currencySymbol)}).`,
       };
     }
   }
@@ -423,8 +423,8 @@ function rankLiquidationCandidates(
         return b.grossExposurePence - a.grossExposurePence;
       }
     }
-    // Deterministic lexicographical tie-breaker
-    return a.ticker.localeCompare(b.ticker);
+    // Deterministic code-unit tie-breaker
+    return a.ticker < b.ticker ? -1 : a.ticker > b.ticker ? 1 : 0;
   });
 
   return candidates;

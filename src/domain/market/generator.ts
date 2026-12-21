@@ -1,4 +1,9 @@
-import { majorToPence, roundPence } from '../accounting/money';
+import {
+  majorToPence,
+  normalizeZero,
+  roundPct2,
+  roundPence,
+} from '../accounting/money';
 import { nextFloat, nextRange, type RngState } from '../rng';
 import type {
   CompanyArchetype,
@@ -50,8 +55,7 @@ function clamp(value: number, min: number, max: number): number {
 }
 
 function roundToTenth(value: number): number {
-  const r = Math.round(value * 10) / 10;
-  return r === 0 ? 0 : r;
+  return normalizeZero(Math.round(value * 10) / 10);
 }
 
 /**
@@ -360,7 +364,7 @@ export function generateMarketTick(
 
     const actualReturnPct =
       prevPrice > 0
-        ? Math.round(((newPrice - prevPrice) / prevPrice) * 10_000) / 100
+        ? roundPct2(((newPrice - prevPrice) / prevPrice) * 100)
         : 0;
 
     movesByTicker[company.ticker] = {
@@ -377,7 +381,7 @@ export function generateMarketTick(
     tick: {
       pricesPence: nextPricesPence,
       borrowRatesAprPct: nextBorrowRatesAprPct,
-      marketFactorPct: Math.round(marketFactorPct * 100) / 100,
+      marketFactorPct: roundPct2(marketFactorPct),
       movesByTicker,
       resolvedCatalysts: catalystRes.resolved,
       remainingPendingCatalysts: catalystRes.remaining,

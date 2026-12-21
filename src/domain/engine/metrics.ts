@@ -1,12 +1,7 @@
-import { equityPence, majorToPence } from '../accounting';
+import { equityPence, majorToPence, roundPct2 } from '../accounting';
 import type { ScenarioPack } from '../schema/scenarioPack';
 import { INITIAL_NAV_INDEX } from './run';
 import type { RunGrade, RunState, RunSummary } from './types';
-
-function round2(value: number): number {
-  const r = Math.round(value * 100) / 100;
-  return r === 0 ? 0 : r;
-}
 
 /**
  * Computes compounded target return (%) over the pack's full duration based on `quarterlyHurdlePct`.
@@ -51,7 +46,7 @@ function computeSharpeLikeScore(
     return null;
   }
 
-  return round2((mean / stdDev) * Math.sqrt(52));
+  return roundPct2((mean / stdDev) * Math.sqrt(52));
 }
 
 function computeGrade(
@@ -127,13 +122,13 @@ export function computeRunSummary(
     startingEquityPence,
     finalEquityPence: finalAumPence,
     finalAumPence,
-    aumChangePct: round2(aumChangePct),
-    finalNavIndex: round2(state.navIndex),
-    totalReturnPct: round2(totalReturnPct),
-    targetReturnPct: round2(targetReturnPct),
-    annualizedReturnPct: round2(annualizedReturnPct),
-    avgQuarterlyReturnPct: round2(avgQuarterlyReturnPct),
-    maxDrawdownPct: round2(state.maxDrawdownPct),
+    aumChangePct: roundPct2(aumChangePct),
+    finalNavIndex: roundPct2(state.navIndex),
+    totalReturnPct: roundPct2(totalReturnPct),
+    targetReturnPct: roundPct2(targetReturnPct),
+    annualizedReturnPct: roundPct2(annualizedReturnPct),
+    avgQuarterlyReturnPct: roundPct2(avgQuarterlyReturnPct),
+    maxDrawdownPct: roundPct2(state.maxDrawdownPct),
     sharpeLikeScore: computeSharpeLikeScore(state.navHistory),
     grade: computeGrade(state, totalReturnPct, targetReturnPct),
   };

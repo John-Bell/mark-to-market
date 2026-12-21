@@ -60,6 +60,67 @@ function addUnique(items: readonly string[], value: string): readonly string[] {
   return items.includes(value) ? items : [...items, value];
 }
 
+function buildStoredRunRecord(
+  state: RunState,
+  pack: ScenarioPack,
+  existing: StoredRun | undefined,
+  now: number,
+): StoredRun {
+  return {
+    runId: state.runId,
+    packId: state.packId,
+    packVersion: state.packVersion,
+    status: state.status,
+    createdAt: existing?.createdAt ?? now,
+    updatedAt: now,
+    state,
+    packSnapshot: existing?.packSnapshot ?? pack,
+  };
+}
+
+function computeProfileForCompletion(
+  current: PlayerProfile,
+  packId: string,
+  status: RunStatus,
+  summary: RunSummary,
+): PlayerProfile {
+  const survivedToEnd =
+    status === 'won' || status === 'completed_missed_hurdle';
+  const completedPackIds = survivedToEnd
+    ? addUnique(current.completedPackIds, packId)
+    : current.completedPackIds;
+  const masteredPackIds =
+    status === 'won'
+      ? addUnique(current.masteredPackIds, packId)
+      : current.masteredPackIds;
+
+  const prevGrade = current.bestGradeByPack[packId];
+  const bestGrade =
+    prevGrade === undefined || GRADE_RANK[summary.grade] > GRADE_RANK[prevGrade]
+      ? summary.grade
+      : prevGrade;
+
+  const prevReturn = current.bestNavReturnByPack[packId];
+  const bestNavReturn =
+    prevReturn === undefined || summary.totalReturnPct > prevReturn
+      ? summary.totalReturnPct
+      : prevReturn;
+
+  return {
+    ...current,
+    completedPackIds,
+    masteredPackIds,
+    bestGradeByPack: {
+      ...current.bestGradeByPack,
+      [packId]: bestGrade,
+    },
+    bestNavReturnByPack: {
+      ...current.bestNavReturnByPack,
+      [packId]: bestNavReturn,
+    },
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Runs repository
 // ---------------------------------------------------------------------------
@@ -72,19 +133,51 @@ export async function saveRun(
   const now = Date.now();
   return database.transaction('rw', database.runs, async () => {
     const existing = await database.runs.get(state.runId);
-    const record: StoredRun = {
-      runId: state.runId,
-      packId: state.packId,
-      packVersion: state.packVersion,
-      status: state.status,
-      createdAt: existing?.createdAt ?? now,
-      updatedAt: now,
-      state,
-      packSnapshot: existing?.packSnapshot ?? pack,
-    };
+    const record = buildStoredRunRecord(state, pack, existing, now);
     await database.runs.put(record);
     return record;
   });
+}
+
+export interface AtomicRunCompletionResult {
+  readonly run: StoredRun;
+  readonly profile: PlayerProfile;
+}
+
+/**
+ * Atomically saves a terminal run state and updates the player's profile
+ * (unlocks, mastery, monotonic best grade, and best NAV return) inside a
+ * single Dexie read-write transaction so both commit or roll back together.
+ */
+export async function saveRunAndRecordCompletion(
+  state: RunState,
+  pack: ScenarioPack,
+  summary: RunSummary,
+  database: MarkToMarketDB = db,
+): Promise<AtomicRunCompletionResult> {
+  const now = Date.now();
+  return database.transaction(
+    'rw',
+    [database.runs, database.profile],
+    async () => {
+      const existingRun = await database.runs.get(state.runId);
+      const run = buildStoredRunRecord(state, pack, existingRun, now);
+      await database.runs.put(run);
+
+      const currentProfile =
+        (await database.profile.get(DEFAULT_PROFILE_ID)) ??
+        createDefaultProfile();
+      const profile = computeProfileForCompletion(
+        currentProfile,
+        state.packId,
+        state.status,
+        summary,
+      );
+      await database.profile.put(profile);
+
+      return { run, profile };
+    },
+  );
 }
 
 export async function loadRun(
@@ -228,43 +321,12 @@ export async function recordRunCompletion(
     const current =
       (await database.profile.get(DEFAULT_PROFILE_ID)) ??
       createDefaultProfile();
-
-    const survivedToEnd =
-      status === 'won' || status === 'completed_missed_hurdle';
-    const completedPackIds = survivedToEnd
-      ? addUnique(current.completedPackIds, packId)
-      : current.completedPackIds;
-    const masteredPackIds =
-      status === 'won'
-        ? addUnique(current.masteredPackIds, packId)
-        : current.masteredPackIds;
-
-    const prevGrade = current.bestGradeByPack[packId];
-    const bestGrade =
-      prevGrade === undefined || GRADE_RANK[summary.grade] > GRADE_RANK[prevGrade]
-        ? summary.grade
-        : prevGrade;
-
-    const prevReturn = current.bestNavReturnByPack[packId];
-    const bestNavReturn =
-      prevReturn === undefined || summary.totalReturnPct > prevReturn
-        ? summary.totalReturnPct
-        : prevReturn;
-
-    const updated: PlayerProfile = {
-      ...current,
-      completedPackIds,
-      masteredPackIds,
-      bestGradeByPack: {
-        ...current.bestGradeByPack,
-        [packId]: bestGrade,
-      },
-      bestNavReturnByPack: {
-        ...current.bestNavReturnByPack,
-        [packId]: bestNavReturn,
-      },
-    };
-
+    const updated = computeProfileForCompletion(
+      current,
+      packId,
+      status,
+      summary,
+    );
     await database.profile.put(updated);
     return updated;
   });

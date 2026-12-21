@@ -346,6 +346,145 @@ describe('Single-Ledger Prime Brokerage Accounting Engine', () => {
       }
     });
 
+    it('accepts exact maxLeverage (1.15x / 2.3x) at-limit trades despite binary float inaccuracy while rejecting +1 share', () => {
+      for (const maxLeverage of [1.15, 2.3]) {
+        for (const startingCash of [1_000, 100_000]) {
+          const sharePriceMajor = startingCash === 1_000 ? 1 : 100;
+          const exactShares = Math.round(
+            (startingCash * maxLeverage) / sharePriceMajor,
+          );
+
+          const pack = createFixturePack({
+            mechanics: {
+              allowShorting: true,
+              maxLeverage,
+              enableBorrowFees: false,
+              enableDividends: false,
+              enableSqueezes: false,
+              enableRedemptions: false,
+              commissionBps: 0,
+              marginInterestAprPct: 0,
+              liquidationSlippagePct: 4,
+              liquidationTargetBufferPct: 5,
+            },
+            rules: {
+              totalWeeks: 26,
+              startingCash,
+              currencySymbol: '£',
+              initialMarginPct: 40,
+              maintenanceMarginPct: 25,
+              quarterlyHurdlePct: 3,
+              redemptionPctOnMiss: 15,
+              shutdownFloorPct: 20,
+            },
+            companies: [
+              {
+                id: 'exact-co',
+                ticker: 'EXCT',
+                name: 'Exact Limit Corp',
+                sector: 'Industrials',
+                archetype: 'cyclical',
+                initialPrice: sharePriceMajor,
+                weeklyDividend: 0,
+                weeklyVolatilityPct: 1,
+                beta: 1,
+                baseBorrowRatePct: 1,
+                squeezeRisk: 'none',
+                summary: 'Exact leverage cap boundary test stock.',
+              },
+            ],
+            catalystPool: [],
+            guaranteedCatalysts: [],
+          });
+
+          const initial = createInitialPortfolio(pack);
+
+          const atLimit = executeTrade(initial, pack, {
+            ticker: 'EXCT',
+            deltaShares: exactShares,
+          });
+          expect(atLimit.ok).toBe(true);
+          if (atLimit.ok) {
+            assertAccountingInvariants(atLimit.state, pack);
+          }
+
+          const overByOne = executeTrade(initial, pack, {
+            ticker: 'EXCT',
+            deltaShares: exactShares + 1,
+          });
+          expect(overByOne.ok).toBe(false);
+          if (!overByOne.ok) {
+            expect(overByOne.code).toBe('LEVERAGE_EXCEEDED');
+          }
+        }
+      }
+    });
+
+    it('formats margin and leverage rejection reasons using the pack currencySymbol in major units instead of minor-unit p', () => {
+      const usdImPack = createFixturePack({
+        mechanics: {
+          allowShorting: true,
+          maxLeverage: 3.0,
+          enableBorrowFees: false,
+          enableDividends: false,
+          enableSqueezes: false,
+          enableRedemptions: false,
+          commissionBps: 0,
+          marginInterestAprPct: 0,
+          liquidationSlippagePct: 4,
+          liquidationTargetBufferPct: 5,
+        },
+        rules: {
+          totalWeeks: 26,
+          startingCash: 100_000,
+          currencySymbol: '$',
+          initialMarginPct: 50,
+          maintenanceMarginPct: 25,
+          quarterlyHurdlePct: 3,
+          redemptionPctOnMiss: 15,
+          shutdownFloorPct: 20,
+        },
+      });
+      const usdInitial = createInitialPortfolio(usdImPack);
+
+      // Exceeds 50% initialMarginPct ($250k GMV requires $125k IM vs $100k equity)
+      const imRejected = executeTrade(usdInitial, usdImPack, {
+        ticker: 'HYPE',
+        deltaShares: 2500,
+      });
+      expect(imRejected.ok).toBe(false);
+      if (!imRejected.ok) {
+        expect(imRejected.code).toBe('INSUFFICIENT_MARGIN');
+        expect(imRejected.reason).toContain('$100000.00');
+        expect(imRejected.reason).toContain('$125000.00');
+        expect(imRejected.reason).not.toMatch(/\d+p\b/);
+      }
+
+      // Exceeds maxLeverage (1.5x) while passing 50% initialMarginPct ($160k GMV -> $80k IM <= $100k equity)
+      const usdLevPack = createFixturePack({
+        ...usdImPack,
+        mechanics: {
+          ...usdImPack.mechanics,
+          maxLeverage: 1.5,
+        },
+      });
+      const levRejected = executeTrade(
+        createInitialPortfolio(usdLevPack),
+        usdLevPack,
+        {
+          ticker: 'HYPE',
+          deltaShares: 1600,
+        },
+      );
+      expect(levRejected.ok).toBe(false);
+      if (!levRejected.ok) {
+        expect(levRejected.code).toBe('LEVERAGE_EXCEEDED');
+        expect(levRejected.reason).toContain('$160000.00');
+        expect(levRejected.reason).toContain('$100000.00');
+        expect(levRejected.reason).not.toMatch(/\d+p\b/);
+      }
+    });
+
     it('provides accurate before/after What-If trade previews without mutating state', () => {
       const pack = createFixturePack();
       const initial = createInitialPortfolio(pack);

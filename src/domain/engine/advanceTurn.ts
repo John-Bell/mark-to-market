@@ -4,6 +4,8 @@ import {
   equityPence,
   majorToPence,
   marginCushionPct,
+  normalizeZero,
+  roundPct2,
   roundPence,
   settleWeeklyCarry,
   type LiquidationAutopsyRecord,
@@ -15,6 +17,7 @@ import {
   getDividendScheduleSnapshot,
   queueCatalystsForUpcomingWeek,
   transitionRegime,
+  type TickerDividendInfo,
   type TickerMoveDetail,
 } from '../market';
 import type { ScenarioPack } from '../schema/scenarioPack';
@@ -31,9 +34,19 @@ import type {
 /** Modest quarterly AUM inflow awarded when trailing quarterly return beats the hurdle. */
 export const PERFORMANCE_INFLOW_PCT_ON_BEAT = 2;
 
-function roundPct2(value: number): number {
-  const r = Math.round(value * 100) / 100;
-  return r === 0 ? 0 : r;
+function clearDividendScheduleFlags(
+  schedule: Readonly<Record<string, TickerDividendInfo>>,
+): Readonly<Record<string, TickerDividendInfo>> {
+  const cleared: Record<string, TickerDividendInfo> = {};
+  for (const [ticker, info] of Object.entries(schedule)) {
+    cleared[ticker] = {
+      exDivNextWeek: false,
+      upcomingDividendPence: 0,
+      nextExDivWeek: null,
+      cadenceWeeks: info.cadenceWeeks,
+    };
+  }
+  return cleared;
 }
 
 function updateNavDrawdownMetrics(
@@ -63,7 +76,7 @@ function rankTopMovers(
     if (absDiff !== 0) {
       return absDiff;
     }
-    return a.ticker.localeCompare(b.ticker);
+    return a.ticker < b.ticker ? -1 : a.ticker > b.ticker ? 1 : 0;
   });
 }
 
@@ -204,7 +217,7 @@ export function advanceTurn(
     const nextDividendSchedule =
       statusAfter === 'active'
         ? getDividendScheduleSnapshot(pack, nextWeek)
-        : state.dividendSchedule;
+        : clearDividendScheduleFlags(state.dividendSchedule);
 
     const report: WeekReport = {
       week: resolvingWeek,
@@ -310,53 +323,64 @@ export function advanceTurn(
       portfolio = redemption.state;
       totalRedemptionsPence += redemption.redemptionPence;
 
-      const postRedemptionPreLiqEquity = equityPence(portfolio);
+      if (redemption.applied && redemption.redemptionPence > 0) {
+        const postRedemptionPreLiqEquity = equityPence(portfolio);
 
-      // Immediately re-run margin check because cash redemption can trigger forced liquidation!
-      const postRedLiq = checkAndLiquidate(portfolio, pack);
-      portfolio = postRedLiq.state;
-      allLiquidations.push(...postRedLiq.autopsy);
-      totalLiquidationSlippagePence += postRedLiq.totalSlippageCostPence;
+        // Immediately re-run margin check because cash redemption can trigger forced liquidation!
+        const postRedLiq = checkAndLiquidate(portfolio, pack);
+        portfolio = postRedLiq.state;
+        allLiquidations.push(...postRedLiq.autopsy);
+        totalLiquidationSlippagePence += postRedLiq.totalSlippageCostPence;
 
-      // Forced liquidation slippage caused by the redemption impacts remaining unit holders' NAV
-      if (postRedLiq.status === 'insolvent' || equityPence(portfolio) <= 0) {
-        navIndex = 0;
-      } else if (
-        postRedLiq.totalSlippageCostPence > 0 &&
-        postRedemptionPreLiqEquity > 0
-      ) {
-        navIndex = Math.max(
-          0,
-          navIndex * (equityPence(portfolio) / postRedemptionPreLiqEquity),
-        );
-      }
+        // Forced liquidation slippage caused by the redemption impacts remaining unit holders' NAV
+        if (postRedLiq.status === 'insolvent' || equityPence(portfolio) <= 0) {
+          navIndex = 0;
+        } else if (
+          postRedLiq.totalSlippageCostPence > 0 &&
+          postRedemptionPreLiqEquity > 0
+        ) {
+          navIndex = Math.max(
+            0,
+            navIndex * (equityPence(portfolio) / postRedemptionPreLiqEquity),
+          );
+        }
 
-      redemptionEvent = {
-        quarterNumber,
-        outcome: 'redemption',
-        quarterlyReturnPct: roundPct2(quarterlyReturnPct),
-        hurdlePct: pack.rules.quarterlyHurdlePct,
-        cashFlowPence: -redemption.redemptionPence,
-        triggeredLiquidation:
-          postRedLiq.status === 'liquidated' ||
-          postRedLiq.status === 'insolvent',
-      };
+        redemptionEvent = {
+          quarterNumber,
+          outcome: 'redemption',
+          quarterlyReturnPct: roundPct2(quarterlyReturnPct),
+          hurdlePct: pack.rules.quarterlyHurdlePct,
+          cashFlowPence: normalizeZero(-redemption.redemptionPence),
+          triggeredLiquidation:
+            postRedLiq.status === 'liquidated' ||
+            postRedLiq.status === 'insolvent',
+        };
 
-      if (postRedLiq.status === 'insolvent') {
-        return finalizeRun(
-          'insolvent',
-          'Investor redemption triggered forced liquidation and wiped out remaining equity.',
-        );
-      }
+        if (postRedLiq.status === 'insolvent') {
+          return finalizeRun(
+            'insolvent',
+            'Investor redemption triggered forced liquidation and wiped out remaining equity.',
+          );
+        }
 
-      if (
-        pack.rules.shutdownFloorPct > 0 &&
-        equityPence(portfolio) < shutdownFloorPence
-      ) {
-        return finalizeRun(
-          'shutdown',
-          `Investor redemption pushed fund AUM below the ${pack.rules.shutdownFloorPct}% shutdown floor.`,
-        );
+        if (
+          pack.rules.shutdownFloorPct > 0 &&
+          equityPence(portfolio) < shutdownFloorPence
+        ) {
+          return finalizeRun(
+            'shutdown',
+            `Investor redemption pushed fund AUM below the ${pack.rules.shutdownFloorPct}% shutdown floor.`,
+          );
+        }
+      } else {
+        redemptionEvent = {
+          quarterNumber,
+          outcome: 'redemption',
+          quarterlyReturnPct: roundPct2(quarterlyReturnPct),
+          hurdlePct: pack.rules.quarterlyHurdlePct,
+          cashFlowPence: 0,
+          triggeredLiquidation: false,
+        };
       }
     } else {
       const inflowPence = roundPence(
@@ -373,7 +397,7 @@ export function advanceTurn(
         outcome: 'inflow',
         quarterlyReturnPct: roundPct2(quarterlyReturnPct),
         hurdlePct: pack.rules.quarterlyHurdlePct,
-        cashFlowPence: inflowPence,
+        cashFlowPence: normalizeZero(inflowPence),
         triggeredLiquidation: false,
       };
     }
