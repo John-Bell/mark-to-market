@@ -225,6 +225,7 @@
     {
       "id": "desk04-cyclical-slowdown",
       "targetArchetype": "cyclical",
+      "targetSectors": ["Industrials"],
       "headline": "Order Book Contraction Flagged",
       "previewReport": "PMI industrial components point to softer freight bookings next week.",
       "whyItMoved": "Management cut second-half volume forecasts on sluggish European demand.",
@@ -245,9 +246,10 @@
     {
       "id": "desk04-defensive-licensing",
       "targetArchetype": "defensive",
-      "headline": "Defensive Volume & Margin Readout",
-      "previewReport": "Domestic supply and pricing trackers point to resilient demand ahead of next week's trading update.",
-      "whyItMoved": "Resilient volumes and steady operating margins beat benchmark estimates, cementing defensive earnings.",
+      "targetSectors": ["Healthcare"],
+      "headline": "Phase III Readout Scheduled",
+      "previewReport": "Trial monitoring committee finalises efficacy readout next week.",
+      "whyItMoved": "Primary endpoint beat benchmark, cementing defensive earnings trajectory.",
       "priceShockRangePct": [8, 16],
       "isSqueeze": false,
       "telegraphWeeks": 1

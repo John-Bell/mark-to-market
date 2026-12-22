@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { getEligibleCompaniesForCatalyst } from '../domain/market';
 import { parseScenarioPack } from '../domain/schema/scenarioPack';
 import { BUNDLED_PACKS, getPackById } from './index';
 
@@ -87,11 +88,7 @@ describe('Bundled UK ScenarioPacks', () => {
 
       // Every catalystPool template must have at least one eligible target company
       for (const template of pack.catalystPool) {
-        const eligible = pack.companies.filter(
-          (c) =>
-            c.archetype === template.targetArchetype &&
-            (!template.isSqueeze || c.squeezeRisk !== 'none'),
-        );
+        const eligible = getEligibleCompaniesForCatalyst(pack, template);
         expect(
           eligible.length,
           `${pack.packId} catalyst "${template.id}" has no eligible companies`,
@@ -102,16 +99,68 @@ describe('Bundled UK ScenarioPacks', () => {
       for (const gc of pack.guaranteedCatalysts ?? []) {
         const template = catalystById.get(gc.catalystId);
         expect(template).toBeDefined();
-        const eligible = pack.companies.filter(
-          (c) =>
-            c.archetype === template!.targetArchetype &&
-            (!template!.isSqueeze || c.squeezeRisk !== 'none'),
-        );
+        const eligible = getEligibleCompaniesForCatalyst(pack, template!);
         expect(
           eligible.length,
           `${pack.packId} guaranteed catalyst "${gc.catalystId}" has no eligible companies`,
         ).toBeGreaterThan(0);
       }
     }
+
+    // Verify sector-targeted bundled catalysts never match mismatched companies
+    const desk01Contract = desk01.catalystPool.find(
+      (c) => c.id === 'desk01-cyclical-contract',
+    )!;
+    expect(
+      getEligibleCompaniesForCatalyst(desk01, desk01Contract).map(
+        (c) => c.ticker,
+      ),
+    ).toEqual(['ALBR']);
+
+    const desk02 = getPackById('desk02-cost-of-carry')!;
+    const desk02Pharma = desk02.catalystPool.find(
+      (c) => c.id === 'desk02-pharma-approval',
+    )!;
+    expect(
+      getEligibleCompaniesForCatalyst(desk02, desk02Pharma).map((c) => c.ticker),
+    ).toEqual(['COTS']);
+
+    const desk03 = getPackById('desk03-margin-survival')!;
+    const desk03Supply = desk03.catalystPool.find(
+      (c) => c.id === 'desk03-supply-shock',
+    )!;
+    expect(
+      getEligibleCompaniesForCatalyst(desk03, desk03Supply).map((c) => c.ticker),
+    ).toEqual(['TYNE', 'ALBR']);
+
+    const desk04 = getPackById('desk04-full-desk')!;
+    const desk04Licensing = desk04.catalystPool.find(
+      (c) => c.id === 'desk04-defensive-licensing',
+    )!;
+    expect(
+      getEligibleCompaniesForCatalyst(desk04, desk04Licensing).map(
+        (c) => c.ticker,
+      ),
+    ).toEqual(['COTS']);
+
+    const career52 = getPackById('career-52')!;
+    const c52Trial = career52.catalystPool.find(
+      (c) => c.id === 'c52-defensive-trial-win',
+    )!;
+    const c52Patent = career52.catalystPool.find(
+      (c) => c.id === 'c52-defensive-patent-challenge',
+    )!;
+    const c52Supply = career52.catalystPool.find(
+      (c) => c.id === 'c52-supply-delay',
+    )!;
+    expect(
+      getEligibleCompaniesForCatalyst(career52, c52Trial).map((c) => c.ticker),
+    ).toEqual(['COTS']);
+    expect(
+      getEligibleCompaniesForCatalyst(career52, c52Patent).map((c) => c.ticker),
+    ).toEqual(['COTS']);
+    expect(
+      getEligibleCompaniesForCatalyst(career52, c52Supply).map((c) => c.ticker),
+    ).toEqual(['ALBR', 'TYNE']);
   });
 });

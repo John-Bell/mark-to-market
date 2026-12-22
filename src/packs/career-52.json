@@ -290,6 +290,7 @@
     {
       "id": "c52-regulatory-probe",
       "targetArchetype": "cash-cow",
+      "targetSectors": ["Utilities", "Energy"],
       "headline": "Ofgem / Regulator Margin Inquiry",
       "previewReport": "Whitehall review of windfall tariffs and dividend payouts lands next week.",
       "whyItMoved": "Tighter price caps trimmed projected free cash flow for the coming two years.",
@@ -310,6 +311,7 @@
     {
       "id": "c52-supply-delay",
       "targetArchetype": "cyclical",
+      "targetSectors": ["Industrials"],
       "headline": "Supply Chain Bottleneck Alert",
       "previewReport": "Port telemetry shows worsening vessel congestion ahead of next week's trading update.",
       "whyItMoved": "Delayed deliveries compressed quarterly gross margins and cut volume guidance.",
@@ -330,9 +332,10 @@
     {
       "id": "c52-defensive-trial-win",
       "targetArchetype": "defensive",
-      "headline": "Defensive Contract & Margin Milestone",
-      "previewReport": "Industry trackers point to favourable UK contract renewals and pricing updates due next week.",
-      "whyItMoved": "Strong contract retention and resilient margins lifted multi-year defensive earnings visibility.",
+      "targetSectors": ["Healthcare"],
+      "headline": "Clinical Licensing Decision Due",
+      "previewReport": "MHRA panel publishes final guidance on flagship therapy next week.",
+      "whyItMoved": "Clean regulatory approval lifted multi-year earnings visibility.",
       "priceShockRangePct": [8, 16],
       "isSqueeze": false,
       "telegraphWeeks": 1
@@ -340,9 +343,10 @@
     {
       "id": "c52-defensive-patent-challenge",
       "targetArchetype": "defensive",
-      "headline": "Input Cost & Competitive Pricing Review",
-      "previewReport": "Supplier filings flag rising wholesale input costs and tougher domestic pricing ahead of next week's update.",
-      "whyItMoved": "Higher wholesale costs and competitive discounting trimmed near-term defensive margin guidance.",
+      "targetSectors": ["Healthcare"],
+      "headline": "Generic Patent Challenge Hearing",
+      "previewReport": "High Court ruling on exclusivity extension is scheduled for next week.",
+      "whyItMoved": "Adverse ruling accelerated generic competition timelines.",
       "priceShockRangePct": [-15, -7],
       "isSqueeze": false,
       "telegraphWeeks": 1

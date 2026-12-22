@@ -250,4 +250,57 @@ describe('ScenarioPack schema validation', () => {
     });
     expect(invertedWindow.ok).toBe(false);
   });
+
+  it('accepts optional targetSectors and rejects empty or blank sector entries', () => {
+    const base = createFixturePackInput();
+    const firstCat = base.catalystPool[0]!;
+
+    const validTargeted = parseScenarioPack({
+      ...base,
+      catalystPool: [
+        { ...firstCat, targetSectors: ['  Technology  ', 'Software'] },
+        ...base.catalystPool.slice(1),
+      ],
+    });
+    expect(validTargeted.ok).toBe(true);
+    if (validTargeted.ok) {
+      expect(validTargeted.data.catalystPool[0]?.targetSectors).toEqual([
+        'Technology',
+        'Software',
+      ]);
+      expect(validTargeted.data.catalystPool[1]?.targetSectors).toBeUndefined();
+    }
+
+    const emptyArray = parseScenarioPack({
+      ...base,
+      catalystPool: [
+        { ...firstCat, targetSectors: [] },
+        ...base.catalystPool.slice(1),
+      ],
+    });
+    expect(emptyArray.ok).toBe(false);
+    if (!emptyArray.ok) {
+      expect(
+        emptyArray.errors.some(
+          (e) => e.path === 'catalystPool.0.targetSectors',
+        ),
+      ).toBe(true);
+    }
+
+    const blankSector = parseScenarioPack({
+      ...base,
+      catalystPool: [
+        { ...firstCat, targetSectors: ['Technology', '   '] },
+        ...base.catalystPool.slice(1),
+      ],
+    });
+    expect(blankSector.ok).toBe(false);
+    if (!blankSector.ok) {
+      expect(
+        blankSector.errors.some(
+          (e) => e.path === 'catalystPool.0.targetSectors.1',
+        ),
+      ).toBe(true);
+    }
+  });
 });
