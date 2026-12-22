@@ -164,6 +164,7 @@
     {
       "id": "desk02-activist-report",
       "targetArchetype": "overvalued-hype",
+      "targetSectors": ["Software"],
       "headline": "Forensic Accounting Note Circulating",
       "previewReport": "Short-focused research house is preparing a governance report due next week.",
       "whyItMoved": "Accounting report highlighted aggressive capitalisation of software costs.",
@@ -196,9 +197,10 @@
     {
       "id": "desk02-pharma-approval",
       "targetArchetype": "defensive",
-      "headline": "Defensive Contract & Margin Update",
-      "previewReport": "Channel checks point to resilient domestic demand and favourable contract renewals ahead of next week's release.",
-      "whyItMoved": "Steady pricing power and renewed multi-year supply agreements lifted earnings visibility.",
+      "targetSectors": ["Healthcare"],
+      "headline": "MHRA Regulatory Milestone Ahead",
+      "previewReport": "Final UK licensing readout for flagship therapy lands next week.",
+      "whyItMoved": "Clean approval expanded addressable domestic prescription volume.",
       "priceShockRangePct": [6, 13],
       "isSqueeze": false,
       "telegraphWeeks": 1

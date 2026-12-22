@@ -128,6 +128,10 @@ const PercentRangeSchema = z
 export const CatalystTemplateSchema = z.object({
   id: z.string().trim().min(1, 'catalyst id is required'),
   targetArchetype: CompanyArchetypeSchema,
+  targetSectors: z
+    .array(z.string().trim().min(1, 'target sector cannot be empty'))
+    .min(1, 'targetSectors must contain at least one sector when specified')
+    .optional(),
   headline: z.string().trim().min(1, 'catalyst headline is required'),
   previewReport: z.string().trim().min(1, 'catalyst previewReport is required'),
   whyItMoved: z.string().trim().min(1, 'catalyst whyItMoved is required'),

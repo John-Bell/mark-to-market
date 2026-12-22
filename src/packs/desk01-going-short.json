@@ -146,6 +146,7 @@
     {
       "id": "desk01-cash-cow-upgrade",
       "targetArchetype": "cash-cow",
+      "targetSectors": ["Utilities"],
       "headline": "Regulator Approves Tariff Uplift",
       "previewReport": "Draft regulatory review leans favourable on allowed return on capital next week.",
       "whyItMoved": "Final tariff settlement beat street expectations, lifting medium-term cash visibility.",
@@ -156,9 +157,10 @@
     {
       "id": "desk01-cyclical-contract",
       "targetArchetype": "cyclical",
-      "headline": "UK Demand & Margin Update Pending",
-      "previewReport": "High-frequency UK demand trackers show volatile order and footfall trends ahead of next week's trading update.",
-      "whyItMoved": "Quarterly volume mix and operating margins surprised the street relative to prior guidance.",
+      "targetSectors": ["Industrials"],
+      "headline": "Infrastructure Contract Decision Pending",
+      "previewReport": "Whitehall procurement award for regional freight corridors lands next week.",
+      "whyItMoved": "Contract pricing and corridor volume terms surprised the street relative to prior margin estimates.",
       "priceShockRangePct": [-12, 10],
       "isSqueeze": false,
       "telegraphWeeks": 1

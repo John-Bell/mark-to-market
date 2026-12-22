@@ -164,6 +164,7 @@
     {
       "id": "desk03-supply-shock",
       "targetArchetype": "cyclical",
+      "targetSectors": ["Industrials"],
       "headline": "Port Bottleneck & Margin Warning",
       "previewReport": "Freight dispatch trackers point to severe schedule disruption ahead of next week's update.",
       "whyItMoved": "Unplanned delays pushed operating costs higher and cut full-year EBIT margin guidance.",
@@ -185,6 +186,7 @@
     {
       "id": "desk03-hype-rebound",
       "targetArchetype": "overvalued-hype",
+      "targetSectors": ["Software"],
       "headline": "Hyperscaler Partnership Rumour",
       "previewReport": "Industry press reports talks on a flagship multi-year UK cloud contract next week.",
       "whyItMoved": "Confirmed partnership lifted forward order backlog and forced bearish positioning to cover.",
@@ -195,6 +197,7 @@
     {
       "id": "desk03-defensive-beat",
       "targetArchetype": "defensive",
+      "targetSectors": ["Healthcare"],
       "headline": "Export Orders Ahead of Plan",
       "previewReport": "Prescription tracking suggests resilient demand ahead of next week's trading statement.",
       "whyItMoved": "Defensive revenue beat expectations and attracted Risk-Off institutional rotation.",

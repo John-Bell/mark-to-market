@@ -36,13 +36,26 @@ export function isSqueezeCatalyst(catalyst: CatalystTemplate): boolean {
   );
 }
 
-function getEligibleCompaniesForCatalyst(
+export function getEligibleCompaniesForCatalyst(
   pack: ScenarioPack,
   catalyst: CatalystTemplate,
 ): CompanyDefinition[] {
   const squeeze = isSqueezeCatalyst(catalyst);
+  const allowedSectors =
+    catalyst.targetSectors && catalyst.targetSectors.length > 0
+      ? new Set(
+          catalyst.targetSectors.map((sector) => sector.trim().toLowerCase()),
+        )
+      : null;
+
   return pack.companies.filter((company) => {
     if (company.archetype !== catalyst.targetArchetype) {
+      return false;
+    }
+    if (
+      allowedSectors !== null &&
+      !allowedSectors.has(company.sector.trim().toLowerCase())
+    ) {
       return false;
     }
     // Fairness rule: stocks with squeezeRisk === 'none' never receive squeeze catalysts.

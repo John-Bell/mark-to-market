@@ -9,6 +9,7 @@ import {
   getDividendCadenceWeeks,
   getDividendScheduleSnapshot,
   getDividendsForWeek,
+  getEligibleCompaniesForCatalyst,
   pickInitialRegime,
   queueCatalystsForUpcomingWeek,
   scheduleGuaranteedCatalysts,
@@ -204,6 +205,152 @@ describe('Procedural Market & Catalyst Engine', () => {
       }
 
       expect(squeezeCount).toBeGreaterThan(20);
+    });
+
+    it('restricts sector-targeted catalysts to matching sectors (case-insensitively) in both guaranteed and organic scheduling', () => {
+      const pack = createFixturePack({
+        companies: [
+          {
+            id: 'pharma-co',
+            ticker: 'PHRM',
+            name: 'Cotswold Pharma',
+            sector: 'Healthcare',
+            archetype: 'defensive',
+            initialPrice: 80,
+            weeklyDividend: 0.1,
+            weeklyVolatilityPct: 3,
+            beta: 0.5,
+            baseBorrowRatePct: 1.5,
+            squeezeRisk: 'none',
+            summary: 'Healthcare defensive.',
+          },
+          {
+            id: 'food-co',
+            ticker: 'FOOD',
+            name: 'Thames Foods',
+            sector: 'Consumer Staples',
+            archetype: 'defensive',
+            initialPrice: 60,
+            weeklyDividend: 0.2,
+            weeklyVolatilityPct: 3,
+            beta: 0.6,
+            baseBorrowRatePct: 1.5,
+            squeezeRisk: 'none',
+            summary: 'Consumer staples defensive.',
+          },
+        ],
+        catalystPool: [
+          {
+            id: 'pharma-trial',
+            targetArchetype: 'defensive',
+            targetSectors: ['healthcare'],
+            headline: 'Phase III Readout Scheduled',
+            previewReport: 'Trial panel publishes readout next week.',
+            whyItMoved: 'Primary endpoint beat benchmark.',
+            priceShockRangePct: [8, 15],
+            isSqueeze: false,
+            telegraphWeeks: 1,
+          },
+          {
+            id: 'unmatched-sector',
+            targetArchetype: 'defensive',
+            targetSectors: ['Telecoms'],
+            headline: 'Spectrum Auction Ahead',
+            previewReport: 'Ofcom spectrum allocation due next week.',
+            whyItMoved: 'Auction pricing came in below estimates.',
+            priceShockRangePct: [-10, -5],
+            isSqueeze: false,
+            telegraphWeeks: 1,
+          },
+        ],
+        guaranteedCatalysts: [
+          { catalystId: 'pharma-trial', windowWeeks: [2, 5] },
+          { catalystId: 'unmatched-sector', windowWeeks: [2, 5] },
+        ],
+      });
+
+      expect(
+        getEligibleCompaniesForCatalyst(pack, pack.catalystPool[0]!).map(
+          (c) => c.ticker,
+        ),
+      ).toEqual(['PHRM']);
+      expect(
+        getEligibleCompaniesForCatalyst(pack, pack.catalystPool[1]!),
+      ).toEqual([]);
+
+      let rng = createRng('sector-targeting-test');
+      const { scheduled, nextRng } = scheduleGuaranteedCatalysts(rng, pack);
+      rng = nextRng;
+
+      // Only the matched sector guaranteed catalyst schedules, and only on PHRM
+      expect(scheduled).toHaveLength(1);
+      expect(scheduled[0]?.catalystId).toBe('pharma-trial');
+      expect(scheduled[0]?.ticker).toBe('PHRM');
+
+      let organicHits = 0;
+      for (let run = 0; run < 20; run += 1) {
+        let pending: readonly PendingCatalyst[] = [];
+        for (let week = 1; week <= 10; week += 1) {
+          const queued = queueCatalystsForUpcomingWeek(
+            rng,
+            pack,
+            week,
+            'chop',
+            [],
+            pending,
+          );
+          rng = queued.nextRng;
+          pending = queued.pendingCatalysts;
+          for (const cat of queued.newlyTelegraphed) {
+            organicHits += 1;
+            expect(cat.catalystId).toBe('pharma-trial');
+            expect(cat.ticker).toBe('PHRM');
+          }
+        }
+      }
+      expect(organicHits).toBeGreaterThan(20);
+    });
+
+    it('never lands sector-targeted career-52 catalysts on mismatched companies across multi-season draws', () => {
+      const career52 = getPackById('career-52')!;
+      const sectorByTicker = new Map(
+        career52.companies.map((c) => [c.ticker, c.sector.toLowerCase()]),
+      );
+      const templateById = new Map(
+        career52.catalystPool.map((t) => [t.id, t]),
+      );
+
+      let rng = createRng('career52-sector-fidelity');
+      let sectorTargetedHits = 0;
+
+      for (let run = 0; run < 15; run += 1) {
+        let pending: readonly PendingCatalyst[] = [];
+        for (let week = 1; week <= career52.rules.totalWeeks; week += 1) {
+          const queued = queueCatalystsForUpcomingWeek(
+            rng,
+            career52,
+            week,
+            'chop',
+            [],
+            pending,
+          );
+          rng = queued.nextRng;
+          pending = queued.pendingCatalysts;
+
+          for (const cat of queued.newlyTelegraphed) {
+            const template = templateById.get(cat.catalystId);
+            if (template?.targetSectors) {
+              sectorTargetedHits += 1;
+              const allowed = new Set(
+                template.targetSectors.map((s) => s.toLowerCase()),
+              );
+              expect(allowed.has(sectorByTicker.get(cat.ticker)!)).toBe(true);
+            }
+          }
+        }
+      }
+
+      expect(sectorTargetedHits).toBeGreaterThan(20);
     });
   });
 

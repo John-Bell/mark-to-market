@@ -57,6 +57,7 @@ Sitting in 100% cash cannot be a dominant strategy. Two pressures force active r
 - **No spoiler labels:** Engine `archetype` values (`overvalued-hype`, `crowded-short`, `cash-cow`, `cyclical`, `defensive`) stay strictly hidden inside `src/domain/`. UI shows neutral `sector` plus observable market data (`Beta`, `Vol`, `HTB %`, `Ex-Div This Turn`, sparkline, `previewReport`).
 - **Pre-Week-1 market context:** New runs seed 7 prior synthetic weeks (8 sparkline points ending at exact `initialPricePence`) from a derived local sub-seed (`${seed}::pre-week-1-history`) so Turn 1 charts carry realistic momentum without touching starting prices, NAV, or gameplay RNG.
 - **Telegraphed danger (no pure slot-machine wipeouts):** Stocks with `squeezeRisk: 'none'` do not receive squeezes. Squeezes and catalysts with `telegraphWeeks >= 1` surface a `previewReport` clue (and elevated borrow rates on crowded shorts) *before* firing, then debrief with `whyItMoved`.
+- **Sector-targeted catalysts:** `CatalystTemplateSchema` supports an optional `targetSectors?: string[]` filter (matched case-insensitively alongside `targetArchetype`) so sector-specific headlines never land on a mismatched company.
 - **Neutral signals stay neutral:** Pending catalysts display as amber/slate `Event Pending` (not crimson, which signals losses, breaches, or `Squeeze Risk`). Flat `0.0%` displays in muted slate without `+` or green styling.
 - **Direction vs. P&L separation:** Emerald = Long, Electric Violet = Short, Profit Green = Profit, Caution Amber = HTB / mid-cushion / pending event, Crimson Rose = Loss / Breach / Squeeze Risk (canonical hex tokens live in [DESIGN.md](DESIGN.md)). A profitable short pairs a Violet side bar with Green P&L.
 - **Honest carry previews:** `Ex-Div This Turn` is labelled and previewed separately from ongoing `Weekly Carry` (interest + borrow fees) inside the Trade Drawer so players do not confuse lump-sum dividends with weekly drag.
@@ -80,5 +81,4 @@ Baseline 500-season Monte Carlo on `career-52.json` (post-NAV separation):
 
 **Open threads for future discussion and tuning:**
 - Monitor whether `redemptionPctOnMiss: 25` vs. `2%` inflow on beat feels thrilling or overly harsh on narrow quarterly misses (tuning lever lives in pack JSON, not engine code).
-- Potential optional `targetSectors?: string[]` field in `CatalystTemplateSchema` so sector-specific headlines can stay punchy without risking mismatched company copy.
 - Candidate bonus JSON packs: *Dot-Com Bust*, *Meme Squeeze*, *High-Rate Dividend Trap*, or seeded daily/weekly challenges.
