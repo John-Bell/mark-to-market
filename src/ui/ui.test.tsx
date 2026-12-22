@@ -664,5 +664,137 @@ describe('Phase 4 UI Verification Suite', () => {
     expect(within(previewBox).getByText(/Event Pending · Week 2/)).toBeInTheDocument();
     expect(within(previewBox).getByText('Enterprise Billings Check')).toBeInTheDocument();
     expect(within(previewBox).getByText(fullPreviewText)).toBeInTheDocument();
+
+    // TradeDrawer surfaces the company's fundamental summary blurb
+    expect(screen.getByTestId('trade-drawer-company-summary')).toHaveTextContent(
+      'High-multiple software company.',
+    );
+  });
+
+  it('surfaces Desk Briefing on first launch, tap-to-define sheets with live book context, and short ledger note without currency leaks', async () => {
+    const testDb = new MarkToMarketDB(`mtm-ui-test-${Date.now()}-3`);
+    const store = createGameStore(testDb);
+    const usdPack = makeDollarTenWeekPack({
+      packId: 'usd-primer-pack',
+      title: 'USD Primer Desk',
+      description: 'Learn shorting and carry on a USD prime desk.',
+      mechanics: {
+        allowShorting: true,
+        maxLeverage: 1.0,
+        enableBorrowFees: false,
+        enableDividends: false,
+        enableSqueezes: false,
+        enableRedemptions: false,
+        commissionBps: 10,
+        marginInterestAprPct: 0,
+        liquidationSlippagePct: 4,
+        liquidationTargetBufferPct: 5,
+      },
+    });
+
+    await store.getState().hydrate();
+    const imported = await store
+      .getState()
+      .importCustomPack(JSON.stringify(usdPack));
+    expect(imported.ok).toBe(true);
+
+    render(<App storeHook={store} skipAutoHydrate />);
+
+    // Home screen surfaces pack description and Home Primer button
+    expect(
+      screen.getByText('Learn shorting and carry on a USD prime desk.'),
+    ).toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Desk Primer & Glossary' }),
+    );
+    expect(screen.getByTestId('desk-guide-sheet')).toBeInTheDocument();
+    expect(screen.getByText('How Mark to Market Works')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Close Primer' }));
+
+    // Starting a desk for the first time shows Desk Briefing with active concepts only
+    fireEvent.click(screen.getByRole('button', { name: /USD Primer Desk/i }));
+    const briefing = await screen.findByTestId('desk-guide-sheet');
+    expect(within(briefing).getByText('Desk Briefing')).toBeInTheDocument();
+    expect(
+      within(briefing).getByText('Learn shorting and carry on a USD prime desk.'),
+    ).toBeInTheDocument();
+    // Squeezes & Redemptions are disabled in this pack so they shouldn't appear in Active Concepts
+    const activeConcepts = within(briefing).getByRole('region', {
+      name: 'Concepts Active on This Desk',
+    });
+    expect(
+      within(activeConcepts).getByText('Short Selling (SHORT)'),
+    ).toBeInTheDocument();
+    expect(activeConcepts.textContent).not.toContain('Short Squeeze');
+    expect(activeConcepts.textContent).not.toContain('Quarterly LP Review');
+    expect(briefing.textContent).not.toContain('£');
+
+    fireEvent.click(within(briefing).getByRole('button', { name: 'Start Trading' }));
+    await waitFor(() => {
+      expect(screen.queryByTestId('desk-guide-sheet')).not.toBeInTheDocument();
+    });
+
+    // Tapping a stock opens TradeDrawer with company summary + tap-to-define Beta pill
+    fireEvent.click(screen.getByRole('button', { name: /ACME/i }));
+    expect(screen.getByTestId('trade-drawer-company-summary')).toHaveTextContent(
+      'High-multiple software company.',
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Beta 1\.4/i }));
+    const betaSheet = screen.getByTestId('term-definition-sheet');
+    expect(within(betaSheet).getByText('Beta')).toBeInTheDocument();
+    expect(betaSheet.textContent).not.toContain('£');
+    fireEvent.click(within(betaSheet).getByRole('button', { name: 'Got It' }));
+
+    // Open a short position on ACME so Book shows the one-time short ledger note & live math
+    fireEvent.click(screen.getByRole('tab', { name: 'SHORT' }));
+    fireEvent.click(screen.getByRole('button', { name: '25%' }));
+    fireEvent.click(screen.getByRole('button', { name: /Confirm Short/i }));
+
+    await waitFor(() => {
+      expect(screen.queryByLabelText('Close trade drawer')).not.toBeInTheDocument();
+    });
+
+    // Switch to Book tab: verify short-ledger note and live Ledger Cash explanation
+    fireEvent.click(screen.getByRole('tab', { name: 'Book' }));
+    expect(screen.getByTestId('short-ledger-nudge')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ledger Cash' }));
+    const cashSheet = screen.getByTestId('term-definition-sheet');
+    expect(within(cashSheet).getByText('Your Book Right Now')).toBeInTheDocument();
+    expect(cashSheet.textContent).toContain('$');
+    expect(cashSheet.textContent).not.toContain('£');
+    fireEvent.click(within(cashSheet).getByRole('button', { name: 'Got It' }));
+
+    // TopHud ? button reopens Desk Guide anytime
+    fireEvent.click(screen.getByRole('button', { name: 'Desk Guide' }));
+    expect(screen.getByTestId('desk-guide-sheet')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Desk' }));
+
+    // Returning to Home and turning off Inline Term Hints disables inline tap-to-define triggers
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Desks' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Desk Settings' }));
+    const inlineHintsToggle = screen.getByRole('checkbox', {
+      name: /Inline Term Hints/i,
+    });
+    expect(inlineHintsToggle).toBeChecked();
+    fireEvent.click(inlineHintsToggle);
+    await waitFor(() => {
+      expect(store.getState().profile.settings.inlineTermHintsEnabled).toBe(false);
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Close settings' }));
+
+    // Resume run and verify inline term buttons are gone while ? Desk Guide remains available
+    fireEvent.click(screen.getByRole('button', { name: /Resume Desk/i }));
+    await waitFor(() => {
+      expect(screen.getByText('Week 1 / 10')).toBeInTheDocument();
+    });
+    expect(document.querySelectorAll('[data-term-id]').length).toBe(0);
+    expect(
+      screen.getByRole('button', { name: 'Desk Guide' }),
+    ).toBeInTheDocument();
+
+    await testDb.delete();
   });
 });

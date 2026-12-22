@@ -22,6 +22,7 @@ import {
   CheckCircleIcon,
   ChevronDownIcon,
   CloseIcon,
+  HelpCircleIcon,
   LockIcon,
   SettingsIcon,
   TrashIcon,
@@ -42,6 +43,7 @@ interface HomeScreenProps {
   ) => Promise<CustomPackImportResult>;
   readonly onRemoveCustomPack: (packId: string) => void;
   readonly onUpdateSettings: (partial: Partial<PlayerSettings>) => void;
+  readonly onOpenGlossary?: () => void;
 }
 
 export function HomeScreen({
@@ -56,6 +58,7 @@ export function HomeScreen({
   onImportCustomPack,
   onRemoveCustomPack,
   onUpdateSettings,
+  onOpenGlossary,
 }: HomeScreenProps) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
@@ -136,14 +139,26 @@ export function HomeScreen({
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setSettingsOpen(true)}
-            aria-label="Desk Settings"
-            className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-md bg-surface border border-outline text-on-surface-variant hover:text-on-surface hover:border-outline-variant transition-colors duration-100 ease-out shrink-0"
-          >
-            <SettingsIcon size={20} />
-          </button>
+          <div className="flex items-center gap-gutter-xs shrink-0">
+            {onOpenGlossary && (
+              <button
+                type="button"
+                onClick={onOpenGlossary}
+                aria-label="Desk Primer & Glossary"
+                className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-md bg-surface border border-outline text-on-surface-variant hover:text-on-surface hover:border-outline-variant transition-colors duration-100 ease-out shrink-0"
+              >
+                <HelpCircleIcon size={20} />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setSettingsOpen(true)}
+              aria-label="Desk Settings"
+              className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-md bg-surface border border-outline text-on-surface-variant hover:text-on-surface hover:border-outline-variant transition-colors duration-100 ease-out shrink-0"
+            >
+              <SettingsIcon size={20} />
+            </button>
+          </div>
         </header>
 
         {/* Active Run Cards (strictly from packSnapshot) */}
@@ -373,6 +388,12 @@ export function HomeScreen({
                       {statusBadge}
                     </div>
 
+                    {!isLocked && pack.description && (
+                      <p className="font-body text-body-sm text-on-surface-muted leading-snug">
+                        {pack.description}
+                      </p>
+                    )}
+
                     <div className="flex flex-wrap items-center gap-gutter-xs">
                       {tags.map((tag) => (
                         <span
@@ -553,9 +574,9 @@ export function HomeScreen({
 
       {/* Active Pack Prompt Sheet (Resume vs Start Fresh) */}
       {activePackPrompt && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center">
+        <div className="fixed inset-0 z-50 isolate flex items-end sm:items-center justify-center">
           <div
-            className="fixed inset-0 bg-background/80 animate-scrim-enter"
+            className="absolute inset-0 bg-background/80 animate-scrim-enter"
             aria-hidden="true"
             onClick={() => setActivePackPrompt(null)}
           />
@@ -617,9 +638,9 @@ export function HomeScreen({
 
       {/* Settings Sheet */}
       {settingsOpen && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center">
+        <div className="fixed inset-0 z-50 isolate flex items-end sm:items-center justify-center">
           <div
-            className="fixed inset-0 bg-background/80 animate-scrim-enter"
+            className="absolute inset-0 bg-background/80 animate-scrim-enter"
             aria-hidden="true"
             onClick={() => setSettingsOpen(false)}
           />
@@ -669,6 +690,27 @@ export function HomeScreen({
               <label className="flex items-center justify-between gap-gutter-md bg-surface-muted border border-outline rounded-md p-gutter-md cursor-pointer">
                 <div className="flex flex-col gap-gutter-xs">
                   <span className="font-sans text-label-md font-semibold text-on-surface">
+                    Inline Term Hints
+                  </span>
+                  <span className="font-body text-body-sm text-on-surface-variant">
+                    Show dotted tap-to-define labels and info badges on trading metrics. The ? Desk Guide stays available.
+                  </span>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={profile.settings.inlineTermHintsEnabled}
+                  onChange={(e) =>
+                    onUpdateSettings({
+                      inlineTermHintsEnabled: e.target.checked,
+                    })
+                  }
+                  className="w-5 h-5 accent-long shrink-0"
+                />
+              </label>
+
+              <label className="flex items-center justify-between gap-gutter-md bg-surface-muted border border-outline rounded-md p-gutter-md cursor-pointer">
+                <div className="flex flex-col gap-gutter-xs">
+                  <span className="font-sans text-label-md font-semibold text-on-surface">
                     Confirm Turn With Warnings
                   </span>
                   <span className="font-body text-body-sm text-on-surface-variant">
@@ -693,9 +735,9 @@ export function HomeScreen({
 
       {/* Import Custom Pack Sheet */}
       {importOpen && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center">
+        <div className="fixed inset-0 z-50 isolate flex items-end sm:items-center justify-center">
           <div
-            className="fixed inset-0 bg-background/80 animate-scrim-enter"
+            className="absolute inset-0 bg-background/80 animate-scrim-enter"
             aria-hidden="true"
             onClick={() => setImportOpen(false)}
           />

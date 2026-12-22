@@ -6,7 +6,9 @@ import {
   formatWeekCounter,
   getCushionDisplay,
 } from '../format';
-import { ChevronLeftIcon } from './Icons';
+import type { GlossaryTermId } from '../glossary';
+import { HelpCircleIcon, ChevronLeftIcon } from './Icons';
+import { TermButton } from './TermButton';
 
 interface TopHudProps {
   readonly metrics: PortfolioMetricsViewModel;
@@ -16,6 +18,8 @@ interface TopHudProps {
   readonly isSaving: boolean;
   readonly onBackToDesks: () => void;
   readonly onNextWeek: () => void;
+  readonly onOpenGuide?: () => void;
+  readonly onInspectTerm?: (termId: GlossaryTermId) => void;
 }
 
 export function TopHud({
@@ -26,6 +30,8 @@ export function TopHud({
   isSaving,
   onBackToDesks,
   onNextWeek,
+  onOpenGuide,
+  onInspectTerm,
 }: TopHudProps) {
   const cushion = getCushionDisplay(metrics.marginCushionPct);
   const canAdvance = status === 'active' && !isSaving;
@@ -73,14 +79,26 @@ export function TopHud({
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={onNextWeek}
-          disabled={!canAdvance}
-          className="inline-flex items-center justify-center gap-gutter-xs min-h-[44px] px-gutter-lg py-gutter-sm rounded-full bg-primary text-on-primary font-sans text-label-md font-semibold hover:opacity-90 active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed transition-opacity duration-100 ease-out shrink-0"
-        >
-          <span>{isSaving ? 'Saving…' : 'Next Week →'}</span>
-        </button>
+        <div className="flex items-center gap-gutter-xs shrink-0">
+          {onOpenGuide && (
+            <button
+              type="button"
+              onClick={onOpenGuide}
+              aria-label="Desk Guide"
+              className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-full bg-surface border border-outline text-on-surface-variant hover:text-on-surface hover:border-outline-variant transition-colors duration-100 ease-out shrink-0"
+            >
+              <HelpCircleIcon size={19} />
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onNextWeek}
+            disabled={!canAdvance}
+            className="inline-flex items-center justify-center gap-gutter-xs min-h-[44px] px-gutter-lg py-gutter-sm rounded-full bg-primary text-on-primary font-sans text-label-md font-semibold hover:opacity-90 active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed transition-opacity duration-100 ease-out shrink-0"
+          >
+            <span>{isSaving ? 'Saving…' : 'Next Week →'}</span>
+          </button>
+        </div>
       </div>
 
       {pack.uiUnlocks.showMarginCushion && (
@@ -89,13 +107,16 @@ export function TopHud({
           aria-label="Margin Cushion"
         >
           <div className="flex items-center justify-between gap-gutter-sm">
-            <span
+            <TermButton
+              termId="margin-cushion"
+              onInspectTerm={onInspectTerm}
+              showIcon
               className={`font-sans text-label-sm font-semibold tabular-nums ${cushionTextColor}`}
             >
               {metrics.marginCushionPct === null
                 ? 'Margin Cushion: No Exposure'
                 : `Margin Cushion: ${cushion.valueLabel} · Max Adverse Move`}
-            </span>
+            </TermButton>
             <span className="font-mono text-mono-sm text-on-surface-variant tabular-nums shrink-0">
               {cushion.bandLabel}
             </span>

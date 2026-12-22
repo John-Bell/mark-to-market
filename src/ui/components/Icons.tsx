@@ -199,3 +199,23 @@ export function MinusIcon(props: IconProps) {
     </BaseIcon>
   );
 }
+
+export function HelpCircleIcon(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M9.4 9.3a2.6 2.6 0 0 1 5.1.8c0 1.8-2.5 2.2-2.5 3.6" />
+      <path d="M12 17h.01" />
+    </BaseIcon>
+  );
+}
+
+export function InfoIcon(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 16v-4" />
+      <path d="M12 8h.01" />
+    </BaseIcon>
+  );
+}

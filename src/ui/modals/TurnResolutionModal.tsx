@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import type {
   RunState,
   RunSummary,
@@ -39,10 +40,10 @@ export function PreTurnWarningModal({
 }: PreTurnWarningModalProps) {
   const hasDanger = warnings.some((w) => w.severity === 'danger');
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center px-page-margin pt-safe-top pb-safe-bottom">
+  const modalContent = (
+    <div className="fixed inset-0 z-50 isolate flex items-center justify-center px-page-margin pt-safe-top pb-safe-bottom">
       <div
-        className="fixed inset-0 bg-background/80 animate-scrim-enter"
+        className="absolute inset-0 bg-background/80 animate-scrim-enter"
         aria-hidden="true"
         onClick={onCancel}
       />
@@ -133,6 +134,10 @@ export function PreTurnWarningModal({
       </section>
     </div>
   );
+
+  return typeof document !== 'undefined'
+    ? createPortal(modalContent, document.body)
+    : modalContent;
 }
 
 interface TurnResolutionModalProps {
@@ -227,10 +232,10 @@ export function TurnResolutionModal({
     }
   })();
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center px-page-margin pt-safe-top pb-safe-bottom">
+  const modalContent = (
+    <div className="fixed inset-0 z-50 isolate flex items-center justify-center px-page-margin pt-safe-top pb-safe-bottom">
       <div
-        className="fixed inset-0 bg-background/80 animate-scrim-enter"
+        className="absolute inset-0 bg-background/80 animate-scrim-enter"
         aria-hidden="true"
       />
 
@@ -787,4 +792,8 @@ export function TurnResolutionModal({
       </section>
     </div>
   );
+
+  return typeof document !== 'undefined'
+    ? createPortal(modalContent, document.body)
+    : modalContent;
 }

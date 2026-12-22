@@ -21,6 +21,8 @@ import {
   PlusIcon,
   WarningIcon,
 } from '../components/Icons';
+import { TermButton } from '../components/TermButton';
+import type { GlossaryTermId } from '../glossary';
 
 interface TradeDrawerProps {
   readonly ticker: string;
@@ -34,6 +36,7 @@ interface TradeDrawerProps {
     deltaShares: number,
   ) => Promise<SubmitTradeResult>;
   readonly onDismissNudge: (nudgeId: string) => void;
+  readonly onInspectTerm?: (termId: GlossaryTermId) => void;
 }
 
 export function TradeDrawer({
@@ -45,6 +48,7 @@ export function TradeDrawer({
   onClose,
   onSubmitTrade,
   onDismissNudge,
+  onInspectTerm,
 }: TradeDrawerProps) {
   const company = pack.companies.find((c) => c.ticker === ticker);
   const existingPos = run.portfolio.positions[ticker];
@@ -208,10 +212,10 @@ export function TradeDrawer({
     (parsedQty > 0 && !preview.ok ? preview.reason : null);
 
   return (
-    <div className="fixed inset-0 z-40 flex items-end justify-center">
+    <div className="fixed inset-0 z-40 isolate flex items-end justify-center">
       {/* Dark Scrim */}
       <div
-        className="fixed inset-0 bg-background/80 animate-scrim-enter"
+        className="absolute inset-0 bg-background/80 animate-scrim-enter"
         aria-hidden="true"
         onClick={handleClose}
       />
@@ -254,25 +258,57 @@ export function TradeDrawer({
                     <span className="px-gutter-sm py-0.5 rounded-sm bg-surface-elevated text-on-surface-variant font-sans text-label-sm">
                       {company.sector}
                     </span>
-                    <span className="px-gutter-sm py-0.5 rounded-sm bg-surface-muted border border-outline text-on-surface-muted font-mono text-mono-sm tabular-nums">
+                    <TermButton
+                      termId="beta"
+                      onInspectTerm={onInspectTerm}
+                      variant="pill"
+                      showIcon
+                      className="px-gutter-sm py-0.5 bg-surface-muted border border-outline text-on-surface-muted font-mono text-mono-sm tabular-nums"
+                    >
                       Beta {company.beta.toFixed(1)}
-                    </span>
-                    <span className="px-gutter-sm py-0.5 rounded-sm bg-surface-muted border border-outline text-on-surface-muted font-mono text-mono-sm tabular-nums">
+                    </TermButton>
+                    <TermButton
+                      termId="volatility"
+                      onInspectTerm={onInspectTerm}
+                      variant="pill"
+                      showIcon
+                      className="px-gutter-sm py-0.5 bg-surface-muted border border-outline text-on-surface-muted font-mono text-mono-sm tabular-nums"
+                    >
                       Vol {company.weeklyVolatilityPct.toFixed(1)}%
-                    </span>
+                    </TermButton>
                   </>
                 )}
                 {showHtb && (
-                  <span className="px-gutter-sm py-0.5 rounded-sm bg-caution-container text-on-caution-container font-sans text-label-sm font-semibold tabular-nums">
+                  <TermButton
+                    termId="borrow-fees"
+                    onInspectTerm={onInspectTerm}
+                    variant="pill"
+                    showIcon
+                    className="px-gutter-sm py-0.5 bg-caution-container text-on-caution-container font-sans text-label-sm font-semibold tabular-nums"
+                  >
                     HTB {borrowRate.toFixed(0)}% APR
-                  </span>
+                  </TermButton>
                 )}
                 {preview.exDivThisTurn && (
-                  <span className="px-gutter-sm py-0.5 rounded-sm bg-long-container text-on-long-container font-sans text-label-sm font-semibold">
+                  <TermButton
+                    termId="short-dividends"
+                    onInspectTerm={onInspectTerm}
+                    variant="pill"
+                    showIcon
+                    className="px-gutter-sm py-0.5 bg-long-container text-on-long-container font-sans text-label-sm font-semibold"
+                  >
                     Ex-Div This Turn
-                  </span>
+                  </TermButton>
                 )}
               </div>
+              {company?.summary && (
+                <p
+                  data-testid="trade-drawer-company-summary"
+                  className="font-body text-body-sm text-on-surface-variant leading-snug pt-0.5"
+                >
+                  {company.summary}
+                </p>
+              )}
             </div>
 
             <button
@@ -458,9 +494,13 @@ export function TradeDrawer({
               </div>
 
               <div className="flex flex-col items-end gap-gutter-xs shrink-0 pl-gutter-sm border-l border-outline">
-                <span className="font-sans text-label-sm text-on-surface-variant">
+                <TermButton
+                  termId="notional"
+                  onInspectTerm={onInspectTerm}
+                  className="font-sans text-label-sm text-on-surface-variant"
+                >
                   Notional
-                </span>
+                </TermButton>
                 <span className="font-mono text-mono-md text-on-surface tabular-nums">
                   {formatMoney(preview.notionalPence, sym, { decimals: 0 })}
                 </span>
@@ -505,9 +545,15 @@ export function TradeDrawer({
                   );
                 })}
               </div>
-              <span className="font-body text-body-sm text-on-surface-muted">
-                Presets size by {presets.basisLabel} · Max Safe targets ≥15% cushion
-              </span>
+              <div className="flex items-center">
+                <TermButton
+                  termId="sizing-capacity"
+                  onInspectTerm={onInspectTerm}
+                  className="font-body text-body-sm text-on-surface-muted"
+                >
+                  Presets size by {presets.basisLabel} · Max Safe targets ≥15% cushion
+                </TermButton>
+              </div>
             </div>
           </div>
 
@@ -547,7 +593,9 @@ export function TradeDrawer({
               {pack.uiUnlocks.showMarginCushion && (
                 <div className="flex items-center justify-between gap-gutter-sm">
                   <dt className="font-body text-body-md text-on-surface-variant">
-                    Margin Cushion
+                    <TermButton termId="margin-cushion" onInspectTerm={onInspectTerm}>
+                      Margin Cushion
+                    </TermButton>
                   </dt>
                   <dd
                     className={`font-mono text-mono-md tabular-nums text-right ${afterCushionToneClass}`}
@@ -560,7 +608,9 @@ export function TradeDrawer({
 
               <div className="flex items-center justify-between gap-gutter-sm">
                 <dt className="font-body text-body-md text-on-surface-variant">
-                  Weekly Carry
+                  <TermButton termId="weekly-carry" onInspectTerm={onInspectTerm}>
+                    Weekly Carry
+                  </TermButton>
                 </dt>
                 <dd className="font-mono text-mono-md text-on-surface tabular-nums text-right">
                   {preview.before.weeklyCarryPence > 0
@@ -582,7 +632,9 @@ export function TradeDrawer({
                   data-testid="trade-preview-ex-div"
                 >
                   <dt className="font-body text-body-md text-on-surface-variant">
-                    Ex-Div This Turn
+                    <TermButton termId="short-dividends" onInspectTerm={onInspectTerm}>
+                      Ex-Div This Turn
+                    </TermButton>
                   </dt>
                   <dd
                     className={`font-mono text-mono-md tabular-nums text-right ${
@@ -605,7 +657,9 @@ export function TradeDrawer({
 
               <div className="flex items-center justify-between gap-gutter-sm">
                 <dt className="font-body text-body-md text-on-surface-variant">
-                  Liquidation Price
+                  <TermButton termId="liquidation-price" onInspectTerm={onInspectTerm}>
+                    Liquidation Price
+                  </TermButton>
                 </dt>
                 <dd className="font-mono text-mono-md text-caution tabular-nums text-right">
                   {preview.ok
@@ -633,7 +687,9 @@ export function TradeDrawer({
               {pack.mechanics.commissionBps > 0 && preview.ok && (
                 <div className="flex items-center justify-between gap-gutter-sm pt-gutter-xs border-t border-outline">
                   <dt className="font-body text-body-sm text-on-surface-variant">
-                    Est. Commission ({pack.mechanics.commissionBps} bps)
+                    <TermButton termId="commission" onInspectTerm={onInspectTerm}>
+                      Est. Commission ({pack.mechanics.commissionBps} bps)
+                    </TermButton>
                   </dt>
                   <dd className="font-mono text-mono-sm text-on-surface-variant tabular-nums">
                     {formatMoney(preview.fill.commissionPence, sym, {

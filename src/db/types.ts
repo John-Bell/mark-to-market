@@ -24,6 +24,7 @@ export interface StoredCustomPack {
 export interface PlayerSettings {
   readonly riskNudgesEnabled: boolean;
   readonly confirmTurnWithWarnings: boolean;
+  readonly inlineTermHintsEnabled: boolean;
 }
 
 export interface PlayerProfile {
