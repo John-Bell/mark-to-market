@@ -16,6 +16,9 @@ import {
 import { BottomTabBar, type ActiveTab } from './ui/components/BottomTabBar';
 import { ErrorBanner } from './ui/components/ErrorBanner';
 import { TopHud } from './ui/components/TopHud';
+import type { GlossaryTermId } from './ui/glossary';
+import { DeskGuideSheet } from './ui/modals/DeskGuideSheet';
+import { TermDefinitionSheet } from './ui/modals/TermDefinitionSheet';
 import { TradeDrawer } from './ui/modals/TradeDrawer';
 import {
   PreTurnWarningModal,
@@ -71,6 +74,11 @@ export function App({
   const [selectedTicker, setSelectedTicker] = useState<string | null>(null);
   const [warningSheetOpen, setWarningSheetOpen] = useState(false);
   const [activeReport, setActiveReport] = useState<WeekReport | null>(null);
+  const [activeTermId, setActiveTermId] = useState<GlossaryTermId | null>(null);
+  const [guideState, setGuideState] = useState<{
+    readonly open: boolean;
+    readonly isIntro: boolean;
+  }>({ open: false, isIntro: false });
 
   useEffect(() => {
     if (!skipAutoHydrate && !hydrated && !hydrating) {
@@ -145,9 +153,19 @@ export function App({
     setSelectedTicker(null);
     setWarningSheetOpen(false);
     setActiveReport(null);
+    setActiveTermId(null);
     const res = await startNewRun(packId);
     if (res.ok) {
       setActiveTab('market');
+      const briefingId = `briefing-${packId}`;
+      if (
+        profile.settings.riskNudgesEnabled &&
+        !profile.dismissedNudges.includes(briefingId)
+      ) {
+        setGuideState({ open: true, isIntro: true });
+      } else {
+        setGuideState({ open: false, isIntro: false });
+      }
     }
   };
 
@@ -155,6 +173,8 @@ export function App({
     setSelectedTicker(null);
     setWarningSheetOpen(false);
     setActiveReport(null);
+    setActiveTermId(null);
+    setGuideState({ open: false, isIntro: false });
     const res = await resumeRun(runId);
     if (res.ok) {
       setActiveTab('book');
@@ -165,7 +185,17 @@ export function App({
     setSelectedTicker(null);
     setWarningSheetOpen(false);
     setActiveReport(null);
+    setActiveTermId(null);
+    setGuideState({ open: false, isIntro: false });
     closeActiveView();
+  };
+
+  const handleCloseGuide = () => {
+    const wasIntro = guideState.isIntro;
+    setGuideState({ open: false, isIntro: false });
+    if (wasIntro && currentPack) {
+      void dismissNudge(`briefing-${currentPack.packId}`);
+    }
   };
 
   const executeAdvanceWeek = async () => {
@@ -229,7 +259,16 @@ export function App({
           onImportCustomPack={importCustomPack}
           onRemoveCustomPack={(packId) => void removeCustomPack(packId)}
           onUpdateSettings={(partial) => void updateSettings(partial)}
+          onOpenGlossary={() => setGuideState({ open: true, isIntro: false })}
         />
+        {guideState.open && (
+          <DeskGuideSheet
+            pack={null}
+            isIntro={false}
+            inlineTermHintsEnabled={profile.settings.inlineTermHintsEnabled}
+            onClose={() => setGuideState({ open: false, isIntro: false })}
+          />
+        )}
       </div>
     );
   }
@@ -238,6 +277,15 @@ export function App({
   const reportToShow =
     activeReport ??
     (currentRun.status !== 'active' ? currentRun.lastWeekReport : null);
+
+  const showShortLedgerNudge =
+    profile.settings.riskNudgesEnabled &&
+    metrics.smvPence > 0 &&
+    !profile.dismissedNudges.includes('first-short-ledger');
+
+  const inspectTermHandler = profile.settings.inlineTermHintsEnabled
+    ? setActiveTermId
+    : undefined;
 
   return (
     <div className="w-full min-h-dvh bg-background text-on-background flex flex-col">
@@ -250,6 +298,8 @@ export function App({
         isSaving={isSaving}
         onBackToDesks={handleBackToDesks}
         onNextWeek={handleNextWeekClick}
+        onOpenGuide={() => setGuideState({ open: true, isIntro: false })}
+        onInspectTerm={inspectTermHandler}
       />
 
       <div className="flex-1 w-full max-w-[440px] mx-auto bg-background flex flex-col">
@@ -260,6 +310,9 @@ export function App({
             pack={currentPack}
             onSelectTicker={setSelectedTicker}
             onGoToMarket={() => setActiveTab('market')}
+            onInspectTerm={inspectTermHandler}
+            showShortLedgerNudge={showShortLedgerNudge}
+            onDismissShortLedgerNudge={() => void dismissNudge('first-short-ledger')}
           />
         )}
 
@@ -269,6 +322,7 @@ export function App({
             currentRegime={currentRun.currentRegime}
             pack={currentPack}
             onSelectTicker={setSelectedTicker}
+            onInspectTerm={inspectTermHandler}
           />
         )}
 
@@ -278,6 +332,7 @@ export function App({
             pack={currentPack}
             metrics={metrics}
             performance={deskPerformance}
+            onInspectTerm={inspectTermHandler}
           />
         )}
       </div>
@@ -294,6 +349,7 @@ export function App({
           onClose={() => setSelectedTicker(null)}
           onSubmitTrade={submitTrade}
           onDismissNudge={(id) => void dismissNudge(id)}
+          onInspectTerm={inspectTermHandler}
         />
       )}
 
@@ -318,6 +374,30 @@ export function App({
           onContinue={() => setActiveReport(null)}
           onReplay={() => void handleReplay()}
           onBackToDesks={handleBackToDesks}
+        />
+      )}
+
+      {guideState.open && (
+        <DeskGuideSheet
+          pack={currentPack}
+          isIntro={guideState.isIntro}
+          inlineTermHintsEnabled={profile.settings.inlineTermHintsEnabled}
+          onClose={handleCloseGuide}
+          onInspectTerm={setActiveTermId}
+        />
+      )}
+
+      {activeTermId && (
+        <TermDefinitionSheet
+          termId={activeTermId}
+          pack={currentPack}
+          metrics={metrics}
+          onClose={() => setActiveTermId(null)}
+          onOpenGuide={
+            !guideState.open
+              ? () => setGuideState({ open: true, isIntro: false })
+              : undefined
+          }
         />
       )}
     </div>

@@ -36,6 +36,25 @@ export function createDefaultProfile(): PlayerProfile {
     settings: {
       riskNudgesEnabled: true,
       confirmTurnWithWarnings: true,
+      inlineTermHintsEnabled: true,
+    },
+  };
+}
+
+function normalizeProfile(profile: PlayerProfile): PlayerProfile {
+  const defaults = createDefaultProfile().settings;
+  if (
+    typeof profile.settings?.inlineTermHintsEnabled === 'boolean' &&
+    typeof profile.settings?.riskNudgesEnabled === 'boolean' &&
+    typeof profile.settings?.confirmTurnWithWarnings === 'boolean'
+  ) {
+    return profile;
+  }
+  return {
+    ...profile,
+    settings: {
+      ...defaults,
+      ...profile.settings,
     },
   };
 }
@@ -164,9 +183,10 @@ export async function saveRunAndRecordCompletion(
       const run = buildStoredRunRecord(state, pack, existingRun, now);
       await database.runs.put(run);
 
-      const currentProfile =
-        (await database.profile.get(DEFAULT_PROFILE_ID)) ??
-        createDefaultProfile();
+      const existingProfile = await database.profile.get(DEFAULT_PROFILE_ID);
+      const currentProfile = existingProfile
+        ? normalizeProfile(existingProfile)
+        : createDefaultProfile();
       const profile = computeProfileForCompletion(
         currentProfile,
         state.packId,
@@ -267,7 +287,7 @@ export async function getProfile(
 ): Promise<PlayerProfile> {
   const existing = await database.profile.get(DEFAULT_PROFILE_ID);
   if (existing) {
-    return existing;
+    return normalizeProfile(existing);
   }
   const initial = createDefaultProfile();
   await database.profile.put(initial);
@@ -279,9 +299,10 @@ export async function updateProfileSettings(
   database: MarkToMarketDB = db,
 ): Promise<PlayerProfile> {
   return database.transaction('rw', database.profile, async () => {
-    const current =
-      (await database.profile.get(DEFAULT_PROFILE_ID)) ??
-      createDefaultProfile();
+    const existing = await database.profile.get(DEFAULT_PROFILE_ID);
+    const current = existing
+      ? normalizeProfile(existing)
+      : createDefaultProfile();
     const updated: PlayerProfile = {
       ...current,
       settings: {
@@ -299,9 +320,10 @@ export async function dismissNudge(
   database: MarkToMarketDB = db,
 ): Promise<PlayerProfile> {
   return database.transaction('rw', database.profile, async () => {
-    const current =
-      (await database.profile.get(DEFAULT_PROFILE_ID)) ??
-      createDefaultProfile();
+    const existing = await database.profile.get(DEFAULT_PROFILE_ID);
+    const current = existing
+      ? normalizeProfile(existing)
+      : createDefaultProfile();
     const updated: PlayerProfile = {
       ...current,
       dismissedNudges: addUnique(current.dismissedNudges, nudgeId),
@@ -318,9 +340,10 @@ export async function recordRunCompletion(
   database: MarkToMarketDB = db,
 ): Promise<PlayerProfile> {
   return database.transaction('rw', database.profile, async () => {
-    const current =
-      (await database.profile.get(DEFAULT_PROFILE_ID)) ??
-      createDefaultProfile();
+    const existing = await database.profile.get(DEFAULT_PROFILE_ID);
+    const current = existing
+      ? normalizeProfile(existing)
+      : createDefaultProfile();
     const updated = computeProfileForCompletion(
       current,
       packId,

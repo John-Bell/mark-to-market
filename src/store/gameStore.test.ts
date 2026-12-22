@@ -154,6 +154,7 @@ describe('Zustand GameStore & View-Model Selectors', () => {
     await store1.getState().updateSettings({
       riskNudgesEnabled: false,
       confirmTurnWithWarnings: false,
+      inlineTermHintsEnabled: false,
     });
 
     const store2 = createGameStore(testDb);
@@ -165,6 +166,7 @@ describe('Zustand GameStore & View-Model Selectors', () => {
     expect(store2.getState().profile.settings).toEqual({
       riskNudgesEnabled: false,
       confirmTurnWithWarnings: false,
+      inlineTermHintsEnabled: false,
     });
   });
 

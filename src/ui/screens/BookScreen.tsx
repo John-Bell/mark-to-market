@@ -11,7 +11,9 @@ import {
   formatShares,
   getMoneyChangeDirection,
 } from '../format';
-import { ChevronDownIcon } from '../components/Icons';
+import { ChevronDownIcon, CloseIcon, WarningIcon } from '../components/Icons';
+import { TermButton } from '../components/TermButton';
+import type { GlossaryTermId } from '../glossary';
 
 interface BookScreenProps {
   readonly metrics: PortfolioMetricsViewModel;
@@ -19,6 +21,9 @@ interface BookScreenProps {
   readonly pack: ScenarioPack;
   readonly onSelectTicker: (ticker: string) => void;
   readonly onGoToMarket: () => void;
+  readonly onInspectTerm?: (termId: GlossaryTermId) => void;
+  readonly showShortLedgerNudge?: boolean;
+  readonly onDismissShortLedgerNudge?: () => void;
 }
 
 export function BookScreen({
@@ -27,6 +32,9 @@ export function BookScreen({
   pack,
   onSelectTicker,
   onGoToMarket,
+  onInspectTerm,
+  showShortLedgerNudge = false,
+  onDismissShortLedgerNudge,
 }: BookScreenProps) {
   const sym = pack.rules.currencySymbol;
   const carryActive =
@@ -40,22 +48,30 @@ export function BookScreen({
         aria-label="Book Summary"
         className="grid grid-cols-3 gap-gutter-sm bg-surface border border-outline rounded-md p-gutter-md"
       >
-        <div className="flex flex-col gap-gutter-xs min-w-0">
-          <span className="font-sans text-label-sm text-on-surface-variant">
+        <div className="flex flex-col items-start gap-gutter-xs min-w-0">
+          <TermButton
+            termId="gross-exposure"
+            onInspectTerm={onInspectTerm}
+            className="font-sans text-label-sm text-on-surface-variant"
+          >
             Gross Exposure
-          </span>
-          <span className="font-mono text-mono-md text-on-surface tabular-nums truncate">
+          </TermButton>
+          <span className="font-mono text-mono-md text-on-surface tabular-nums truncate w-full">
             {formatMoneyCompact(metrics.gmvPence, sym)} (
             {formatLeverage(metrics.grossLeverage)})
           </span>
         </div>
 
-        <div className="flex flex-col gap-gutter-xs border-x border-outline px-gutter-sm min-w-0">
-          <span className="font-sans text-label-sm text-on-surface-variant">
+        <div className="flex flex-col items-start gap-gutter-xs border-x border-outline px-gutter-sm min-w-0">
+          <TermButton
+            termId="weekly-carry"
+            onInspectTerm={onInspectTerm}
+            className="font-sans text-label-sm text-on-surface-variant"
+          >
             Weekly Carry
-          </span>
+          </TermButton>
           <span
-            className={`font-mono text-mono-md tabular-nums truncate ${
+            className={`font-mono text-mono-md tabular-nums truncate w-full ${
               !carryActive
                 ? 'text-on-surface-muted'
                 : carryCost > 0
@@ -71,15 +87,45 @@ export function BookScreen({
           </span>
         </div>
 
-        <div className="flex flex-col gap-gutter-xs text-right min-w-0">
-          <span className="font-sans text-label-sm text-on-surface-variant">
+        <div className="flex flex-col items-end gap-gutter-xs text-right min-w-0">
+          <TermButton
+            termId="cash-debit"
+            onInspectTerm={onInspectTerm}
+            className="font-sans text-label-sm text-on-surface-variant"
+          >
             Cash Debit
-          </span>
-          <span className="font-mono text-mono-md text-on-surface tabular-nums truncate">
+          </TermButton>
+          <span className="font-mono text-mono-md text-on-surface tabular-nums truncate w-full">
             {formatMoneyCompact(metrics.cashDebitPence, sym)}
           </span>
         </div>
       </section>
+
+      {/* One-time Risk Officer Note explaining Single-Ledger Short Cash */}
+      {showShortLedgerNudge && (
+        <div
+          role="note"
+          data-testid="short-ledger-nudge"
+          className="bg-caution-container border border-caution/40 rounded-md p-gutter-md flex items-start justify-between gap-gutter-sm"
+        >
+          <div className="flex items-start gap-gutter-sm min-w-0">
+            <WarningIcon size={18} className="text-caution shrink-0 mt-0.5" />
+            <p className="font-body text-body-sm text-on-caution-container leading-relaxed">
+              Short sale proceeds sit inside Ledger Cash, so Cash can appear higher than Net Equity. Your true fund value is Net Equity (Cash + Longs − Shorts).
+            </p>
+          </div>
+          {onDismissShortLedgerNudge && (
+            <button
+              type="button"
+              aria-label="Dismiss short ledger note"
+              onClick={onDismissShortLedgerNudge}
+              className="min-w-[44px] min-h-[44px] -my-2 -mr-2 inline-flex items-center justify-center text-on-caution-container/80 hover:text-on-caution-container shrink-0"
+            >
+              <CloseIcon size={16} />
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Open Positions */}
       <section aria-label="Open Positions" className="flex flex-col gap-gutter-md">
@@ -270,42 +316,54 @@ export function BookScreen({
 
           <dl className="px-gutter-lg pb-gutter-lg pt-gutter-sm border-t border-outline grid grid-cols-2 gap-y-gutter-sm gap-x-gutter-sm">
             <dt className="font-body text-body-sm text-on-surface-variant">
-              Ledger Cash
+              <TermButton termId="single-ledger-cash" onInspectTerm={onInspectTerm}>
+                Ledger Cash
+              </TermButton>
             </dt>
             <dd className="font-mono text-mono-sm text-on-surface text-right tabular-nums">
               {formatMoney(metrics.cashPence, sym, { decimals: 2 })}
             </dd>
 
             <dt className="font-body text-body-sm text-on-surface-variant">
-              Long Market Value (LMV)
+              <TermButton termId="lmv-smv" onInspectTerm={onInspectTerm}>
+                Long Market Value (LMV)
+              </TermButton>
             </dt>
             <dd className="font-mono text-mono-sm text-on-surface text-right tabular-nums">
               {formatMoney(metrics.lmvPence, sym, { decimals: 2 })}
             </dd>
 
             <dt className="font-body text-body-sm text-on-surface-variant">
-              Short Market Value (SMV)
+              <TermButton termId="lmv-smv" onInspectTerm={onInspectTerm}>
+                Short Market Value (SMV)
+              </TermButton>
             </dt>
             <dd className="font-mono text-mono-sm text-on-surface text-right tabular-nums">
               {formatMoney(metrics.smvPence, sym, { decimals: 2 })}
             </dd>
 
             <dt className="font-body text-body-sm text-on-surface-variant">
-              Cash Debit
+              <TermButton termId="cash-debit" onInspectTerm={onInspectTerm}>
+                Cash Debit
+              </TermButton>
             </dt>
             <dd className="font-mono text-mono-sm text-on-surface text-right tabular-nums">
               {formatMoney(metrics.cashDebitPence, sym, { decimals: 2 })}
             </dd>
 
             <dt className="font-body text-body-sm text-on-surface-variant">
-              Net Equity
+              <TermButton termId="net-equity" onInspectTerm={onInspectTerm}>
+                Net Equity
+              </TermButton>
             </dt>
             <dd className="font-mono text-mono-sm text-on-surface text-right tabular-nums font-semibold">
               {formatMoney(metrics.equityPence, sym, { decimals: 2 })}
             </dd>
 
             <dt className="font-body text-body-sm text-on-surface-variant">
-              Initial Margin Req.
+              <TermButton termId="initial-margin" onInspectTerm={onInspectTerm}>
+                Initial Margin Req.
+              </TermButton>
             </dt>
             <dd className="font-mono text-mono-sm text-on-surface text-right tabular-nums">
               {formatMoney(metrics.initialMarginRequiredPence, sym, {
@@ -314,7 +372,9 @@ export function BookScreen({
             </dd>
 
             <dt className="font-body text-body-sm text-on-surface-variant">
-              Maintenance Margin Req.
+              <TermButton termId="maintenance-margin" onInspectTerm={onInspectTerm}>
+                Maintenance Margin Req.
+              </TermButton>
             </dt>
             <dd className="font-mono text-mono-sm text-on-surface text-right tabular-nums">
               {formatMoney(metrics.maintenanceMarginRequiredPence, sym, {

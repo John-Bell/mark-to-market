@@ -11,12 +11,15 @@ import {
   getPercentChangeDirection,
 } from '../format';
 import { NavPerformanceChart } from '../components/NavPerformanceChart';
+import { TermButton } from '../components/TermButton';
+import type { GlossaryTermId } from '../glossary';
 
 interface DeskScreenProps {
   readonly run: RunState;
   readonly pack: ScenarioPack;
   readonly metrics: PortfolioMetricsViewModel;
   readonly performance: DeskPerformanceViewModel;
+  readonly onInspectTerm?: (termId: GlossaryTermId) => void;
 }
 
 export function DeskScreen({
@@ -24,6 +27,7 @@ export function DeskScreen({
   pack,
   metrics,
   performance,
+  onInspectTerm,
 }: DeskScreenProps) {
   const sym = pack.rules.currencySymbol;
   const { quarterlyReview, regimeOdds, navSeries } = performance;
@@ -52,11 +56,13 @@ export function DeskScreen({
       {/* Performance Chart Card: Unit NAV vs Hurdle, separated from AUM */}
       <article className="bg-surface border border-outline rounded-md p-gutter-lg flex flex-col gap-gutter-md">
         <header className="flex items-start justify-between gap-gutter-sm">
-          <div className="flex flex-col gap-gutter-xs">
+          <div className="flex flex-col gap-gutter-xs items-start">
             <h1 className="font-sans text-title-md font-semibold text-on-surface">
-              Unit NAV vs.{' '}
-              {formatPercent(pack.rules.quarterlyHurdlePct, { signed: true })}{' '}
-              Quarterly Hurdle
+              <TermButton termId="unit-nav" onInspectTerm={onInspectTerm} showIcon>
+                Unit NAV vs.{' '}
+                {formatPercent(pack.rules.quarterlyHurdlePct, { signed: true })}{' '}
+                Quarterly Hurdle
+              </TermButton>
             </h1>
             <span className="font-body text-body-sm text-on-surface-variant">
               Time-weighted fund performance (unaffected by LP flows)
@@ -71,28 +77,40 @@ export function DeskScreen({
 
         {/* Separated NAV Return vs AUM vs Max Drawdown */}
         <div className="grid grid-cols-3 gap-gutter-sm py-gutter-sm border-y border-outline">
-          <div className="flex flex-col gap-gutter-xs">
-            <span className="font-sans text-label-sm text-on-surface-variant">
+          <div className="flex flex-col items-start gap-gutter-xs">
+            <TermButton
+              termId="unit-nav"
+              onInspectTerm={onInspectTerm}
+              className="font-sans text-label-sm text-on-surface-variant"
+            >
               Fund Return (NAV)
-            </span>
+            </TermButton>
             <span
               className={`font-mono text-mono-md tabular-nums ${navToneClass}`}
             >
               {formatPercent(metrics.navReturnPct, { signed: true })}
             </span>
           </div>
-          <div className="flex flex-col gap-gutter-xs border-x border-outline px-gutter-sm">
-            <span className="font-sans text-label-sm text-on-surface-variant">
+          <div className="flex flex-col items-start gap-gutter-xs border-x border-outline px-gutter-sm">
+            <TermButton
+              termId="net-equity"
+              onInspectTerm={onInspectTerm}
+              className="font-sans text-label-sm text-on-surface-variant"
+            >
               AUM (Equity)
-            </span>
+            </TermButton>
             <span className="font-mono text-mono-md text-on-surface tabular-nums">
               {formatMoneyCompact(metrics.equityPence, sym)}
             </span>
           </div>
-          <div className="flex flex-col gap-gutter-xs text-right">
-            <span className="font-sans text-label-sm text-on-surface-variant">
+          <div className="flex flex-col items-end gap-gutter-xs text-right">
+            <TermButton
+              termId="max-drawdown"
+              onInspectTerm={onInspectTerm}
+              className="font-sans text-label-sm text-on-surface-variant"
+            >
               Max Drawdown
-            </span>
+            </TermButton>
             <span className="font-mono text-mono-md text-danger tabular-nums">
               -{formatPercent(run.maxDrawdownPct)}
             </span>
@@ -107,7 +125,9 @@ export function DeskScreen({
           <div className="flex items-center justify-between pt-gutter-xs font-mono text-mono-sm text-on-surface-variant tabular-nums">
             <span>Start (100.0)</span>
             <span>
-              --- Hurdle ({formatPercent(pack.rules.quarterlyHurdlePct, { signed: true })}/Qtr)
+              {run.weeksCompleted > 0
+                ? `--- Hurdle (${formatPercent(pack.rules.quarterlyHurdlePct, { signed: true })}/Qtr)`
+                : `Hurdle (${formatPercent(pack.rules.quarterlyHurdlePct, { signed: true })}/Qtr) from Wk 1`}
             </span>
             <span className="text-on-surface">
               Wk {run.weeksCompleted} ({metrics.navIndex.toFixed(1)})
@@ -121,7 +141,13 @@ export function DeskScreen({
         <article className="bg-surface-elevated border border-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
           <header className="flex items-center justify-between gap-gutter-sm">
             <h2 className="font-sans text-title-md font-semibold text-on-surface">
-              Quarterly Investor Review
+              <TermButton
+                termId="quarterly-redemptions"
+                onInspectTerm={onInspectTerm}
+                showIcon
+              >
+                Quarterly Investor Review
+              </TermButton>
             </h2>
             {quarterlyReview.nextReviewWeek !== null && (
               <span className="px-gutter-sm py-gutter-xs rounded-sm bg-caution-container text-on-caution-container font-mono text-mono-sm tabular-nums shrink-0">
@@ -177,7 +203,9 @@ export function DeskScreen({
         <article className="bg-surface border border-outline rounded-md p-gutter-lg flex flex-col gap-gutter-md">
           <header className="flex items-center justify-between gap-gutter-sm">
             <h2 className="font-sans text-title-md font-semibold text-on-surface">
-              Weekly Carry &amp; Cash-Flow Breakdown
+              <TermButton termId="weekly-carry" onInspectTerm={onInspectTerm} showIcon>
+                Weekly Carry &amp; Cash-Flow Breakdown
+              </TermButton>
             </h2>
             <span
               className={`font-mono text-mono-sm tabular-nums shrink-0 ${
@@ -201,7 +229,9 @@ export function DeskScreen({
             </span>
             <dl className="grid grid-cols-2 gap-y-gutter-xs">
               <dt className="font-body text-body-md text-on-surface-variant">
-                Borrow Fees
+                <TermButton termId="borrow-fees" onInspectTerm={onInspectTerm}>
+                  Borrow Fees
+                </TermButton>
               </dt>
               <dd
                 className={`font-mono text-mono-md text-right tabular-nums ${
@@ -218,7 +248,9 @@ export function DeskScreen({
               </dd>
 
               <dt className="font-body text-body-md text-on-surface-variant">
-                Margin Interest
+                <TermButton termId="cash-debit" onInspectTerm={onInspectTerm}>
+                  Margin Interest
+                </TermButton>
               </dt>
               <dd
                 className={`font-mono text-mono-md text-right tabular-nums ${
@@ -339,7 +371,9 @@ export function DeskScreen({
       <article className="bg-surface border border-outline rounded-md p-gutter-lg flex flex-col gap-gutter-md">
         <header className="flex items-center justify-between gap-gutter-sm">
           <h2 className="font-sans text-title-md font-semibold text-on-surface">
-            Macro &amp; Regime Odds
+            <TermButton termId="market-regime" onInspectTerm={onInspectTerm} showIcon>
+              Macro &amp; Regime Odds
+            </TermButton>
           </h2>
           <span className="font-mono text-mono-sm text-on-surface-variant">
             Scenario Weights

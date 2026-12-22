@@ -11,6 +11,8 @@ import {
   getRegimeMeta,
 } from '../format';
 import { Sparkline } from '../components/Sparkline';
+import { InfoIcon } from '../components/Icons';
+import type { GlossaryTermId } from '../glossary';
 
 type MarketFilter = 'all' | 'htb' | 'dividends' | 'events';
 
@@ -19,6 +21,7 @@ interface MarketScreenProps {
   readonly currentRegime: MarketRegime;
   readonly pack: ScenarioPack;
   readonly onSelectTicker: (ticker: string) => void;
+  readonly onInspectTerm?: (termId: GlossaryTermId) => void;
 }
 
 export function MarketScreen({
@@ -26,6 +29,7 @@ export function MarketScreen({
   currentRegime,
   pack,
   onSelectTicker,
+  onInspectTerm,
 }: MarketScreenProps) {
   const [filter, setFilter] = useState<MarketFilter>('all');
   const sym = pack.rules.currencySymbol;
@@ -92,20 +96,39 @@ export function MarketScreen({
 
   return (
     <main className="flex-1 px-page-margin pt-gutter-lg pb-tabbar-safe flex flex-col gap-gutter-md">
-      {/* Regime Banner Chip */}
-      {pack.uiUnlocks.showRegimeBanner && (
-        <div
-          className={`flex items-start gap-gutter-sm px-gutter-md py-gutter-sm rounded-md border ${regimeContainerClass}`}
-        >
-          <span
-            className={`w-2 h-2 mt-[3px] rounded-full shrink-0 ${regimeDotClass}`}
-            aria-hidden="true"
-          />
-          <span className="font-sans text-label-sm font-semibold">
-            REGIME: {regimeMeta.label} · {regimeMeta.hint}
-          </span>
-        </div>
-      )}
+      {/* Regime Banner Chip (tappable to explain Market Regimes) */}
+      {pack.uiUnlocks.showRegimeBanner &&
+        (onInspectTerm ? (
+          <button
+            type="button"
+            onClick={() => onInspectTerm('market-regime')}
+            aria-label={`Explain market regime: ${regimeMeta.label}`}
+            className={`w-full text-left flex items-center justify-between gap-gutter-sm min-h-[44px] px-gutter-md py-gutter-sm rounded-md border transition-opacity duration-100 ease-out active:opacity-85 ${regimeContainerClass}`}
+          >
+            <div className="flex items-start gap-gutter-sm min-w-0">
+              <span
+                className={`w-2 h-2 mt-[4px] rounded-full shrink-0 ${regimeDotClass}`}
+                aria-hidden="true"
+              />
+              <span className="font-sans text-label-sm font-semibold">
+                REGIME: {regimeMeta.label} · {regimeMeta.hint}
+              </span>
+            </div>
+            <InfoIcon size={15} className="opacity-80 shrink-0" />
+          </button>
+        ) : (
+          <div
+            className={`flex items-start gap-gutter-sm px-gutter-md py-gutter-sm rounded-md border ${regimeContainerClass}`}
+          >
+            <span
+              className={`w-2 h-2 mt-[3px] rounded-full shrink-0 ${regimeDotClass}`}
+              aria-hidden="true"
+            />
+            <span className="font-sans text-label-sm font-semibold">
+              REGIME: {regimeMeta.label} · {regimeMeta.hint}
+            </span>
+          </div>
+        ))}
 
       {/* Mechanic-Gated Filter Pills */}
       <div
@@ -298,7 +321,12 @@ export function MarketScreen({
                   </div>
 
                   <div className="flex items-center gap-gutter-sm shrink-0">
-                    <Sparkline values={row.priceHistoryPence} />
+                    <div className="flex flex-col items-center gap-0.5">
+                      <Sparkline values={row.priceHistoryPence} />
+                      <span className="font-mono text-[10px] leading-none text-on-surface-muted">
+                        8w
+                      </span>
+                    </div>
                     <div className="flex flex-col items-end gap-gutter-xs min-w-[80px]">
                       <span className="font-mono text-mono-md text-on-surface tabular-nums">
                         {formatMoney(row.currentPricePence, sym, { decimals: 2 })}
@@ -311,6 +339,12 @@ export function MarketScreen({
                     </div>
                   </div>
                 </div>
+
+                {row.summary && (
+                  <p className="font-body text-body-sm text-on-surface-muted line-clamp-1">
+                    {row.summary}
+                  </p>
+                )}
 
                 {primaryEvent && (
                   <p className="font-body text-body-sm text-on-caution-container/90 line-clamp-2 border-t border-outline/60 pt-gutter-xs">

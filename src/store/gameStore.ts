@@ -541,7 +541,7 @@ export function createGameStore(database: MarkToMarketDB = defaultDb) {
           await enqueueOp(async () => {
             const updatedProfile = await dbDismissNudge(nudgeId, database);
             set({ profile: updatedProfile, error: null });
-          });
+          }, false);
         } catch (err) {
           const message = toErrorMessage(err, 'Failed to dismiss nudge.');
           set({ error: message });
