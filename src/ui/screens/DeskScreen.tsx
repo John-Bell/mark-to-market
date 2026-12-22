@@ -6,7 +6,6 @@ import type {
 } from '../../store/selectors';
 import {
   formatMoney,
-  formatMoneyCompact,
   formatPercent,
   getPercentChangeDirection,
 } from '../format';
@@ -91,7 +90,7 @@ export function DeskScreen({
               {formatPercent(metrics.navReturnPct, { signed: true })}
             </span>
           </div>
-          <div className="flex flex-col items-start gap-gutter-xs border-x border-outline px-gutter-sm">
+          <div className="flex flex-col items-start gap-gutter-xs border-x border-outline px-gutter-sm min-w-0">
             <TermButton
               termId="net-equity"
               onInspectTerm={onInspectTerm}
@@ -99,8 +98,8 @@ export function DeskScreen({
             >
               AUM (Equity)
             </TermButton>
-            <span className="font-mono text-mono-md text-on-surface tabular-nums">
-              {formatMoneyCompact(metrics.equityPence, sym)}
+            <span className="font-mono text-mono-md text-on-surface tabular-nums truncate w-full">
+              {formatMoney(metrics.equityPence, sym, { decimals: 0 })}
             </span>
           </div>
           <div className="flex flex-col items-end gap-gutter-xs text-right">
@@ -122,12 +121,12 @@ export function DeskScreen({
             series={navSeries}
             label={`Unit NAV Index vs ${pack.rules.quarterlyHurdlePct}% quarterly hurdle`}
           />
-          <div className="flex items-center justify-between pt-gutter-xs font-mono text-mono-sm text-on-surface-variant tabular-nums">
-            <span>Start (100.0)</span>
+          <div className="flex items-center justify-between gap-gutter-xs pt-gutter-xs font-mono text-[11px] leading-tight text-on-surface-variant tabular-nums whitespace-nowrap">
+            <span>Start 100.0</span>
             <span>
               {run.weeksCompleted > 0
-                ? `--- Hurdle (${formatPercent(pack.rules.quarterlyHurdlePct, { signed: true })}/Qtr)`
-                : `Hurdle (${formatPercent(pack.rules.quarterlyHurdlePct, { signed: true })}/Qtr) from Wk 1`}
+                ? `--- Hurdle ${formatPercent(pack.rules.quarterlyHurdlePct, { signed: true })}/Qtr`
+                : `Hurdle ${formatPercent(pack.rules.quarterlyHurdlePct, { signed: true })} (Wk 1+)`}
             </span>
             <span className="text-on-surface">
               Wk {run.weeksCompleted} ({metrics.navIndex.toFixed(1)})

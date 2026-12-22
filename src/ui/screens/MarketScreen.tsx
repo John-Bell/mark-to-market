@@ -11,7 +11,7 @@ import {
   getRegimeMeta,
 } from '../format';
 import { Sparkline } from '../components/Sparkline';
-import { InfoIcon } from '../components/Icons';
+import { CloseIcon, InfoIcon, WarningIcon } from '../components/Icons';
 import type { GlossaryTermId } from '../glossary';
 
 type MarketFilter = 'all' | 'htb' | 'dividends' | 'events';
@@ -22,6 +22,8 @@ interface MarketScreenProps {
   readonly pack: ScenarioPack;
   readonly onSelectTicker: (ticker: string) => void;
   readonly onInspectTerm?: (termId: GlossaryTermId) => void;
+  readonly showEventNudge?: boolean;
+  readonly onDismissEventNudge?: () => void;
 }
 
 export function MarketScreen({
@@ -30,6 +32,8 @@ export function MarketScreen({
   pack,
   onSelectTicker,
   onInspectTerm,
+  showEventNudge = false,
+  onDismissEventNudge,
 }: MarketScreenProps) {
   const [filter, setFilter] = useState<MarketFilter>('all');
   const sym = pack.rules.currencySymbol;
@@ -204,6 +208,32 @@ export function MarketScreen({
           </button>
         )}
       </div>
+
+      {/* One-time Risk Officer Note explaining Event Pending telegraphed alerts */}
+      {showEventNudge && (
+        <div
+          role="note"
+          data-testid="event-pending-nudge"
+          className="bg-caution-container border border-caution/40 rounded-md p-gutter-md flex items-start justify-between gap-gutter-sm"
+        >
+          <div className="flex items-start gap-gutter-sm min-w-0">
+            <WarningIcon size={18} className="text-caution shrink-0 mt-0.5" />
+            <p className="font-body text-body-sm text-on-caution-container leading-relaxed">
+              Amber Event Pending alerts telegraph a catalyst firing in an upcoming week. Tap the stock to read the full research dispatch before advancing.
+            </p>
+          </div>
+          {onDismissEventNudge && (
+            <button
+              type="button"
+              aria-label="Dismiss event alert note"
+              onClick={onDismissEventNudge}
+              className="min-w-[44px] min-h-[44px] -my-2 -mr-2 inline-flex items-center justify-center text-on-caution-container/80 hover:text-on-caution-container shrink-0"
+            >
+              <CloseIcon size={16} />
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Curated Ticker Tape Stack */}
       <section aria-label="Curated Ticker Tape" className="flex flex-col gap-gutter-sm">
