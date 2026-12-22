@@ -283,6 +283,11 @@ export function App({
     metrics.smvPence > 0 &&
     !profile.dismissedNudges.includes('first-short-ledger');
 
+  const showEventNudge =
+    profile.settings.riskNudgesEnabled &&
+    marketRows.some((row) => row.pendingCatalysts.length > 0) &&
+    !profile.dismissedNudges.includes('first-event-pending');
+
   const inspectTermHandler = profile.settings.inlineTermHintsEnabled
     ? setActiveTermId
     : undefined;
@@ -323,6 +328,8 @@ export function App({
             pack={currentPack}
             onSelectTicker={setSelectedTicker}
             onInspectTerm={inspectTermHandler}
+            showEventNudge={showEventNudge}
+            onDismissEventNudge={() => void dismissNudge('first-event-pending')}
           />
         )}
 

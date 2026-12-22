@@ -565,8 +565,12 @@ describe('Phase 4 UI Verification Suite', () => {
         currentRegime={runWithSignals.currentRegime}
         pack={pack}
         onSelectTicker={vi.fn()}
+        showEventNudge
+        onDismissEventNudge={vi.fn()}
       />,
     );
+
+    expect(screen.getByTestId('event-pending-nudge')).toBeInTheDocument();
 
     // Displays sectors instead of raw internal archetype verdict labels
     expect(screen.getByText('Software')).toBeInTheDocument();
@@ -766,6 +770,11 @@ describe('Phase 4 UI Verification Suite', () => {
     expect(cashSheet.textContent).toContain('$');
     expect(cashSheet.textContent).not.toContain('£');
     fireEvent.click(within(cashSheet).getByRole('button', { name: 'Got It' }));
+
+    // Switch to Desk tab: verify AUM (Equity) uses exact whole-currency matching TopHud (not compact $100.0k)
+    fireEvent.click(screen.getByRole('tab', { name: 'Desk' }));
+    expect(screen.getAllByText('$99,975').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText('Hurdle +3.0% (Wk 1+)')).toBeInTheDocument();
 
     // TopHud ? button reopens Desk Guide anytime
     fireEvent.click(screen.getByRole('button', { name: 'Desk Guide' }));
