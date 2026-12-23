@@ -290,8 +290,14 @@ export function BookScreen({
                   )}
 
                   {primaryCatalyst && (
-                    <p className="font-body text-body-sm text-caution line-clamp-1">
-                      {primaryCatalyst.previewReport}
+                    <p
+                      className={`font-body text-body-sm line-clamp-1 ${
+                        primaryCatalyst.isSqueeze
+                          ? 'text-danger'
+                          : 'text-caution'
+                      }`}
+                    >
+                      {primaryCatalyst.headline}
                     </p>
                   )}
                 </button>

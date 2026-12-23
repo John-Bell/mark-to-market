@@ -579,15 +579,16 @@ describe('Phase 4 UI Verification Suite', () => {
     expect(marketContainer.textContent).not.toContain('Cash-Cow');
     expect(marketContainer.textContent).not.toContain('Crowded Short');
 
-    // Non-squeeze catalyst renders amber "Event Pending" (never crimson "Catalyst Alert")
-    const eventBadge = screen.getByText('Event Pending');
+    // Non-squeeze catalyst renders amber "Event Pending · Wk 2" (never crimson "Catalyst Alert")
+    const eventBadge = screen.getByText('Event Pending · Wk 2');
     expect(eventBadge).toBeInTheDocument();
     expect(eventBadge).toHaveClass('bg-caution-container');
     expect(eventBadge).not.toHaveClass('bg-danger-container');
     expect(screen.queryByText('Catalyst Alert')).not.toBeInTheDocument();
 
-    // Teaser of previewReport appears on the Market card without leaking whyItMoved
-    expect(screen.getByText(fullPreviewText)).toBeInTheDocument();
+    // Concise headline appears on the Market card; full previewReport lives in TradeDrawer (never leaking whyItMoved)
+    expect(screen.getByText('Enterprise Billings Check')).toBeInTheDocument();
+    expect(screen.queryByText(fullPreviewText)).not.toBeInTheDocument();
     expect(marketContainer.textContent).not.toContain(
       'Billings fell short of consensus.',
     );
