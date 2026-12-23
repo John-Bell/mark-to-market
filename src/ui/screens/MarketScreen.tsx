@@ -219,7 +219,7 @@ export function MarketScreen({
           <div className="flex items-start gap-gutter-sm min-w-0">
             <WarningIcon size={18} className="text-caution shrink-0 mt-0.5" />
             <p className="font-body text-body-sm text-on-caution-container leading-relaxed">
-              Amber Event Pending alerts telegraph a catalyst firing in an upcoming week. Tap the stock to read the full research dispatch before advancing.
+              Amber Event Pending alerts flag a catalyst firing soon. Tap a stock to check the event brief and position Long or Short before advancing.
             </p>
           </div>
           {onDismissEventNudge && (
@@ -335,15 +335,15 @@ export function MarketScreen({
 
                         {primaryEvent && (
                           <span
-                            className={`px-gutter-sm py-0.5 rounded-sm font-sans text-label-sm font-semibold ${
+                            className={`px-gutter-sm py-0.5 rounded-sm font-sans text-label-sm font-semibold tabular-nums ${
                               primaryEvent.isSqueeze
                                 ? 'border border-danger/50 bg-danger-container text-on-danger-container'
                                 : 'border border-caution/40 bg-caution-container text-on-caution-container'
                             }`}
                           >
                             {primaryEvent.isSqueeze
-                              ? 'Squeeze Risk'
-                              : 'Event Pending'}
+                              ? `Squeeze Risk · Wk ${primaryEvent.fireWeek}`
+                              : `Event Pending · Wk ${primaryEvent.fireWeek}`}
                           </span>
                         )}
                       </div>
@@ -377,8 +377,14 @@ export function MarketScreen({
                 )}
 
                 {primaryEvent && (
-                  <p className="font-body text-body-sm text-on-caution-container/90 line-clamp-2 border-t border-outline/60 pt-gutter-xs">
-                    {primaryEvent.previewReport}
+                  <p
+                    className={`font-body text-body-sm line-clamp-1 border-t border-outline/60 pt-gutter-xs ${
+                      primaryEvent.isSqueeze
+                        ? 'text-on-danger-container/90'
+                        : 'text-on-caution-container/90'
+                    }`}
+                  >
+                    {primaryEvent.headline}
                   </p>
                 )}
               </button>

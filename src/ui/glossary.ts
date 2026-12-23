@@ -147,7 +147,7 @@ export const GLOSSARY_TERMS: Readonly<Record<GlossaryTermId, GlossaryEntry>> = {
     summary:
       'Research alerts that telegraph an upcoming company event—such as an earnings miss, regulatory update, activist report, or crowded short squeeze—at least one week before it fires.',
     inGameTip:
-      'Read the dispatch inside the Market row or Trade Drawer before advancing the week. Events are your clearest edge and biggest danger.',
+      'Tap any flagged stock to read the full event brief and adjust your Long or Short position before advancing the week. Events are your clearest edge and biggest danger.',
   },
   beta: {
     id: 'beta',
