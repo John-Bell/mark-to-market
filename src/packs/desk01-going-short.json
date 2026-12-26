@@ -82,7 +82,7 @@
       "sector": "Utilities",
       "archetype": "cash-cow",
       "initialPrice": 48,
-      "weeklyDividend": 0.18,
+      "weeklyDividend": 0.06,
       "weeklyVolatilityPct": 2.4,
       "beta": 0.55,
       "baseBorrowRatePct": 1.5,
@@ -96,7 +96,7 @@
       "sector": "Consumer Staples",
       "archetype": "defensive",
       "initialPrice": 64,
-      "weeklyDividend": 0.16,
+      "weeklyDividend": 0.06,
       "weeklyVolatilityPct": 2.8,
       "beta": 0.65,
       "baseBorrowRatePct": 1.5,
@@ -110,7 +110,7 @@
       "sector": "Industrials",
       "archetype": "cyclical",
       "initialPrice": 54,
-      "weeklyDividend": 0.08,
+      "weeklyDividend": 0.03,
       "weeklyVolatilityPct": 4.2,
       "beta": 1.15,
       "baseBorrowRatePct": 3.0,
@@ -124,12 +124,12 @@
       "sector": "Retail",
       "archetype": "cyclical",
       "initialPrice": 38,
-      "weeklyDividend": 0.09,
+      "weeklyDividend": 0.03,
       "weeklyVolatilityPct": 3.2,
       "beta": 0.75,
       "baseBorrowRatePct": 2.5,
       "squeezeRisk": "none",
-      "summary": "Heritage luxury department chain backed by central London freehold property."
+      "summary": "National high-street department retailer with central London flagship stores and seasonal sales."
     }
   ],
   "catalystPool": [
