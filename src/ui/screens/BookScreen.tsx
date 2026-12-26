@@ -9,6 +9,7 @@ import {
   formatMoneyCompact,
   formatPercent,
   formatShares,
+  getBorrowRateTrendMeta,
   getMoneyChangeDirection,
 } from '../format';
 import { ChevronDownIcon, CloseIcon, WarningIcon } from '../components/Icons';
@@ -186,11 +187,18 @@ export function BookScreen({
                   : pnlDir === 'negative'
                     ? 'text-danger'
                     : 'text-on-surface-muted';
-              const showHtb =
+              const isHtb = pos.borrowRateAprPct >= 15;
+              const borrowTrend =
+                isShort &&
+                pack.uiUnlocks.showBorrowBadges &&
+                pack.mechanics.enableBorrowFees
+                  ? getBorrowRateTrendMeta(pos.borrowRateDeltaAprPct)
+                  : null;
+              const showBorrow =
                 isShort &&
                 pack.uiUnlocks.showBorrowBadges &&
                 pack.mechanics.enableBorrowFees &&
-                pos.borrowRateAprPct >= 15;
+                (isHtb || borrowTrend?.direction === 'up');
               const showSqueezeRisk =
                 isShort &&
                 pack.mechanics.enableSqueezes &&
@@ -256,11 +264,38 @@ export function BookScreen({
                     </div>
                   </header>
 
-                  {(showHtb || showSqueezeRisk || showExDiv || primaryCatalyst) && (
+                  {(showBorrow || showSqueezeRisk || showExDiv || primaryCatalyst) && (
                     <div className="flex flex-wrap items-center gap-gutter-xs">
-                      {showHtb && (
-                        <span className="inline-flex items-center px-gutter-sm py-gutter-xs rounded-sm bg-caution-container text-on-caution-container font-sans text-label-sm font-semibold tabular-nums">
-                          HTB {pos.borrowRateAprPct.toFixed(0)}%
+                      {showBorrow && (
+                        <span
+                          className={`inline-flex items-center gap-1 px-gutter-sm py-gutter-xs rounded-sm font-sans text-label-sm font-semibold tabular-nums ${
+                            isHtb
+                              ? 'bg-caution-container text-on-caution-container'
+                              : 'bg-surface-elevated text-on-surface-variant'
+                          }`}
+                        >
+                          <span>
+                            {isHtb
+                              ? `HTB ${pos.borrowRateAprPct.toFixed(0)}%`
+                              : `GC · ${pos.borrowRateAprPct.toFixed(0)}%`}
+                          </span>
+                          {borrowTrend && (
+                            <span
+                              data-testid={`book-borrow-trend-${pos.ticker}`}
+                              aria-label={borrowTrend.ariaLabel}
+                              className={
+                                borrowTrend.direction === 'up'
+                                  ? borrowTrend.isSharpSpike
+                                    ? 'text-on-danger-container font-bold'
+                                    : isHtb
+                                      ? 'font-bold'
+                                      : 'text-caution font-bold'
+                                  : 'opacity-75'
+                              }
+                            >
+                              {borrowTrend.label}
+                            </span>
+                          )}
                         </span>
                       )}
                       {showSqueezeRisk && (

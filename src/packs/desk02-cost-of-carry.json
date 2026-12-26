@@ -59,7 +59,7 @@
       "beta": 0.55,
       "baseBorrowRatePct": 1.5,
       "squeezeRisk": "none",
-      "summary": "High-yielding utility where shorts owe hefty periodic ex-dividend payments."
+      "summary": "Regulated UK power and water transmission network with a high cash payout ratio."
     },
     {
       "id": "thames-valley-foods",
@@ -101,7 +101,7 @@
       "beta": 1.45,
       "baseBorrowRatePct": 16,
       "squeezeRisk": "medium",
-      "summary": "Expensive cloud roll-up carrying elevated borrow costs."
+      "summary": "Fast-growing enterprise SaaS consolidator trading on a steep forward revenue multiple."
     },
     {
       "id": "apex-micro",
@@ -113,9 +113,9 @@
       "weeklyDividend": 0,
       "weeklyVolatilityPct": 6.5,
       "beta": 1.5,
-      "baseBorrowRatePct": 14,
-      "squeezeRisk": "medium",
-      "summary": "High-beta chip stock vulnerable to inventory digestion cycles."
+      "baseBorrowRatePct": 3.5,
+      "squeezeRisk": "low",
+      "summary": "Fabless UK semiconductor designer riding strong hyperscale data-centre demand."
     },
     {
       "id": "bishopsgate-fintech",
@@ -129,7 +129,7 @@
       "beta": 1.35,
       "baseBorrowRatePct": 34,
       "squeezeRisk": "high",
-      "summary": "Hard-to-borrow consumer lender with expensive stock loan carry."
+      "summary": "Subprime digital consumer lender funding rapid loan-book expansion through wholesale markets."
     },
     {
       "id": "mayfair-retail",
@@ -143,7 +143,7 @@
       "beta": 1.2,
       "baseBorrowRatePct": 28,
       "squeezeRisk": "high",
-      "summary": "Over-leveraged high street retailer with scarce prime broker inventory."
+      "summary": "National high-street retail chain carrying legacy lease debt and a compact free float."
     },
     {
       "id": "cotswold-pharma",
@@ -157,7 +157,7 @@
       "beta": 0.5,
       "baseBorrowRatePct": 1.5,
       "squeezeRisk": "none",
-      "summary": "Defensive specialty pharma with steady patent-protected cash flow."
+      "summary": "Specialty pharmaceutical manufacturer supplying NHS and European hospital formularies."
     }
   ],
   "catalystPool": [

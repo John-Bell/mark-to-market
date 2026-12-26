@@ -807,4 +807,127 @@ describe('Phase 4 UI Verification Suite', () => {
 
     await testDb.delete();
   });
+
+  it('renders borrow-rate trend indicators on Market, Book, and TradeDrawer when borrow jumps or eases (>= 2 pts)', () => {
+    const pack = makeDollarTenWeekPack({
+      mechanics: {
+        allowShorting: true,
+        maxLeverage: 2.5,
+        enableBorrowFees: true,
+        enableDividends: false,
+        enableSqueezes: true,
+        enableRedemptions: false,
+        commissionBps: 10,
+        marginInterestAprPct: 8,
+        liquidationSlippagePct: 4,
+        liquidationTargetBufferPct: 5,
+      },
+      uiUnlocks: {
+        showMarginCushion: true,
+        showBorrowBadges: true,
+        showRegimeBanner: true,
+        showCarryBreakdown: true,
+        showRedemptionTracker: false,
+      },
+    });
+    const baseRun = createRun(pack, 'borrow-trend-ui-seed', 'run-borrow-trend');
+
+    // ACME jumps +12 pts (26 -> 38 HTB sharp spike), HDSN rises +4 pts (4 -> 8 GC creep)
+    const spikedRun: RunState = {
+      ...baseRun,
+      portfolio: {
+        ...baseRun.portfolio,
+        borrowRatesAprPct: {
+          ...baseRun.portfolio.borrowRatesAprPct,
+          ACME: 38,
+          HDSN: 8,
+        },
+        positions: {
+          ACME: {
+            shares: -100,
+            avgEntryPricePence: 10_000,
+            realizedPnlPence: 0,
+          },
+          HDSN: {
+            shares: -100,
+            avgEntryPricePence: 5_000,
+            realizedPnlPence: 0,
+          },
+        },
+      },
+    };
+
+    const marketRows = selectMarketRows(spikedRun, pack);
+    render(
+      <MarketScreen
+        rows={marketRows}
+        currentRegime={spikedRun.currentRegime}
+        pack={pack}
+        onSelectTicker={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByTestId('borrow-trend-ACME')).toHaveTextContent('↑+12');
+    expect(screen.getByTestId('borrow-trend-HDSN')).toHaveTextContent('↑+4');
+    cleanup();
+
+    // BookScreen shows trend on both HTB shorts and GC shorts whose borrow is climbing
+    const positions = selectPositionCards(spikedRun, pack);
+    const metrics = selectPortfolioMetrics(spikedRun, pack);
+    render(
+      <BookScreen
+        metrics={metrics}
+        positions={positions}
+        pack={pack}
+        onSelectTicker={vi.fn()}
+        onGoToMarket={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByTestId('book-borrow-trend-ACME')).toHaveTextContent('↑+12');
+    expect(screen.getByTestId('book-borrow-trend-HDSN')).toHaveTextContent('↑+4');
+    cleanup();
+
+    // TradeDrawer displays the borrow trend inline on the APR pill
+    render(
+      <TradeDrawer
+        ticker="ACME"
+        run={spikedRun}
+        pack={pack}
+        profile={createDefaultProfile()}
+        isSaving={false}
+        onClose={vi.fn()}
+        onSubmitTrade={vi.fn().mockResolvedValue({ ok: true })}
+        onDismissNudge={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByTestId('trade-drawer-borrow-trend')).toHaveTextContent(
+      '↑+12',
+    );
+    cleanup();
+
+    // Sub-2pt drift noise is suppressed cleanly
+    const noisyRun: RunState = {
+      ...baseRun,
+      portfolio: {
+        ...baseRun.portfolio,
+        borrowRatesAprPct: {
+          ...baseRun.portfolio.borrowRatesAprPct,
+          ACME: 26.6,
+          HDSN: 3.7,
+        },
+      },
+    };
+    render(
+      <MarketScreen
+        rows={selectMarketRows(noisyRun, pack)}
+        currentRegime={noisyRun.currentRegime}
+        pack={pack}
+        onSelectTicker={vi.fn()}
+      />,
+    );
+    expect(screen.queryByTestId('borrow-trend-ACME')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('borrow-trend-HDSN')).not.toBeInTheDocument();
+  });
 });

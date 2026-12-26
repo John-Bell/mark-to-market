@@ -64,7 +64,7 @@
       "beta": 1.45,
       "baseBorrowRatePct": 16,
       "squeezeRisk": "medium",
-      "summary": "High-multiple enterprise SaaS roll-up priced for aggressive ARR expansion."
+      "summary": "Enterprise SaaS consolidator trading on a premium forward ARR multiple."
     },
     {
       "id": "apex-micro",
@@ -76,9 +76,9 @@
       "weeklyDividend": 0,
       "weeklyVolatilityPct": 6.6,
       "beta": 1.55,
-      "baseBorrowRatePct": 14,
-      "squeezeRisk": "medium",
-      "summary": "Fabless silicon designer riding hyperscaler data-centre euphoria."
+      "baseBorrowRatePct": 3.5,
+      "squeezeRisk": "low",
+      "summary": "Fabless UK silicon designer supplying interconnects to hyperscale data centres."
     },
     {
       "id": "bishopsgate-fintech",
@@ -92,7 +92,7 @@
       "beta": 1.35,
       "baseBorrowRatePct": 32,
       "squeezeRisk": "high",
-      "summary": "Subprime digital lender with crowded short interest and volatile HTB borrow."
+      "summary": "Subprime digital lender scaling unsecured consumer credit on wholesale funding."
     },
     {
       "id": "mayfair-retail",
@@ -106,7 +106,7 @@
       "beta": 1.2,
       "baseBorrowRatePct": 28,
       "squeezeRisk": "high",
-      "summary": "Debt-heavy high-street retailer susceptible to buyout rumours and recall squeezes."
+      "summary": "High-street retail group carrying legacy property debt and a tight public float."
     },
     {
       "id": "britannia-air",
@@ -120,7 +120,7 @@
       "beta": 1.4,
       "baseBorrowRatePct": 26,
       "squeezeRisk": "high",
-      "summary": "Leveraged regional airline caught between fuel swings and crowded short positioning."
+      "summary": "Leveraged regional airline balancing fleet financing, fuel hedging, and European route capacity."
     },
     {
       "id": "severn-grid",
@@ -148,7 +148,7 @@
       "beta": 0.62,
       "baseBorrowRatePct": 1.8,
       "squeezeRisk": "none",
-      "summary": "Defensive grocery distributor with reliable margins and cash returns."
+      "summary": "National grocery distributor with steady supermarket margins and quarterly cash returns."
     },
     {
       "id": "caledonia-energy",
@@ -218,7 +218,7 @@
       "beta": 0.48,
       "baseBorrowRatePct": 1.5,
       "squeezeRisk": "none",
-      "summary": "Specialty pharmaceutical compounder with resilient domestic hospital sales."
+      "summary": "Specialty pharmaceutical group with established domestic and European hospital contracts."
     }
   ],
   "catalystPool": [

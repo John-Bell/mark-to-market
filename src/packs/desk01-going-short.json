@@ -59,7 +59,7 @@
       "beta": 1.4,
       "baseBorrowRatePct": 12,
       "squeezeRisk": "none",
-      "summary": "Fast-growing SaaS roll-up trading at 24x sales with decelerating billings."
+      "summary": "Enterprise SaaS consolidator expanding rapidly via recurring multi-year licences."
     },
     {
       "id": "apex-micro",
@@ -71,9 +71,9 @@
       "weeklyDividend": 0,
       "weeklyVolatilityPct": 6.0,
       "beta": 1.5,
-      "baseBorrowRatePct": 10,
+      "baseBorrowRatePct": 3.5,
       "squeezeRisk": "none",
-      "summary": "Fabless chip designer priced for flawless data-centre orders."
+      "summary": "Fabless UK semiconductor designer supplying interconnects to hyperscale data centres."
     },
     {
       "id": "severn-grid",
