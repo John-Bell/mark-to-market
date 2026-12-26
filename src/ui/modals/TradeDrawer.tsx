@@ -5,6 +5,7 @@ import type { ScenarioPack } from '../../domain/schema/scenarioPack';
 import type { SubmitTradeResult } from '../../store/gameStore';
 import {
   selectRiskOfficerNudge,
+  selectTickerBorrowRateDeltaAprPct,
   selectTickerCatalystPreviews,
   selectTradePreview,
   selectTradeSizingPresets,
@@ -13,6 +14,7 @@ import {
   formatMoney,
   formatPercent,
   formatShares,
+  getBorrowRateTrendMeta,
   getCushionDisplay,
 } from '../format';
 import {
@@ -75,10 +77,19 @@ export function TradeDrawer({
 
   const sym = pack.rules.currencySymbol;
   const borrowRate = run.portfolio.borrowRatesAprPct[ticker] ?? 0;
-  const showHtb =
+  const borrowDelta = useMemo(
+    () => selectTickerBorrowRateDeltaAprPct(run, pack, ticker),
+    [run, pack, ticker],
+  );
+  const borrowTrend =
+    pack.uiUnlocks.showBorrowBadges && pack.mechanics.enableBorrowFees
+      ? getBorrowRateTrendMeta(borrowDelta)
+      : null;
+  const isHtb = borrowRate >= 15;
+  const showBorrowPill =
     pack.uiUnlocks.showBorrowBadges &&
     pack.mechanics.enableBorrowFees &&
-    borrowRate >= 15;
+    (isHtb || borrowTrend?.direction === 'up');
 
   const presets = useMemo(
     () => selectTradeSizingPresets(run, pack, ticker, side),
@@ -278,15 +289,40 @@ export function TradeDrawer({
                     </TermButton>
                   </>
                 )}
-                {showHtb && (
+                {showBorrowPill && (
                   <TermButton
                     termId="borrow-fees"
                     onInspectTerm={onInspectTerm}
                     variant="pill"
                     showIcon
-                    className="px-gutter-sm py-0.5 bg-caution-container text-on-caution-container font-sans text-label-sm font-semibold tabular-nums"
+                    className={`px-gutter-sm py-0.5 font-sans text-label-sm font-semibold tabular-nums ${
+                      isHtb
+                        ? 'bg-caution-container text-on-caution-container'
+                        : 'bg-surface-elevated text-on-surface-variant'
+                    }`}
                   >
-                    HTB {borrowRate.toFixed(0)}% APR
+                    <span>
+                      {isHtb
+                        ? `HTB ${borrowRate.toFixed(0)}% APR`
+                        : `GC · ${borrowRate.toFixed(0)}% APR`}
+                    </span>
+                    {borrowTrend && (
+                      <span
+                        data-testid="trade-drawer-borrow-trend"
+                        aria-label={borrowTrend.ariaLabel}
+                        className={
+                          borrowTrend.direction === 'up'
+                            ? borrowTrend.isSharpSpike
+                              ? 'text-on-danger-container font-bold'
+                              : isHtb
+                                ? 'font-bold'
+                                : 'text-caution font-bold'
+                            : 'opacity-75'
+                        }
+                      >
+                        {borrowTrend.label}
+                      </span>
+                    )}
                   </TermButton>
                 )}
                 {preview.exDivThisTurn && (

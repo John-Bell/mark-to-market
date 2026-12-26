@@ -57,9 +57,9 @@
       "weeklyDividend": 0,
       "weeklyVolatilityPct": 7.8,
       "beta": 1.65,
-      "baseBorrowRatePct": 14,
-      "squeezeRisk": "medium",
-      "summary": "High-beta semiconductor leader sensitive to macro rate and capex swings."
+      "baseBorrowRatePct": 3.5,
+      "squeezeRisk": "low",
+      "summary": "Fabless UK semiconductor designer supplying custom silicon to AI data-centre operators."
     },
     {
       "id": "shoreditch-cloud",
@@ -73,7 +73,7 @@
       "beta": 1.55,
       "baseBorrowRatePct": 16,
       "squeezeRisk": "medium",
-      "summary": "Long-duration software multiple heavily exposed to Risk-Off drawdowns."
+      "summary": "Enterprise cloud software group expanding via M&A on an elevated valuation multiple."
     },
     {
       "id": "tyne-shipping",
@@ -115,7 +115,7 @@
       "beta": 1.2,
       "baseBorrowRatePct": 3.5,
       "squeezeRisk": "low",
-      "summary": "UK freight operator exposed to energy costs and macro slowdown."
+      "summary": "UK rail freight and commuter operator tied to domestic industrial and energy costs."
     },
     {
       "id": "severn-grid",
@@ -129,7 +129,7 @@
       "beta": 0.5,
       "baseBorrowRatePct": 1.5,
       "squeezeRisk": "none",
-      "summary": "Low-beta ballast stock offering steady carry protection in Risk-Off markets."
+      "summary": "Regulated UK grid and water operator with inflation-linked tariffs and steady payouts."
     },
     {
       "id": "cotswold-pharma",
@@ -143,7 +143,7 @@
       "beta": 0.45,
       "baseBorrowRatePct": 1.5,
       "squeezeRisk": "none",
-      "summary": "Defensive healthcare compounder with resilient earnings during downturns."
+      "summary": "Specialty pharmaceutical group supplying domestic hospital and chronic-care clinics."
     },
     {
       "id": "caledonia-energy",

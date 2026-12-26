@@ -11,6 +11,7 @@ import {
   selectPackListItems,
   selectPortfolioMetrics,
   selectPositionCards,
+  selectTickerBorrowRateDeltaAprPct,
   selectTradePreview,
   selectTurnWarnings,
 } from './index';
@@ -635,5 +636,70 @@ describe('Zustand GameStore & View-Model Selectors', () => {
       expect(blockedPreview.exDivThisTurn).toBe(false);
       expect(blockedPreview.upcomingDividendCashFlowPence).toBe(0);
     }
+  });
+
+  it('sorts Market rows alphabetically by ticker and computes 1-week borrow-rate deltas accurately', async () => {
+    const testDb = createTestDb();
+    const store = createGameStore(testDb);
+    await store.getState().hydrate();
+
+    const desk04 = getPackById('desk04-full-desk')!;
+    const started = await store
+      .getState()
+      .startNewRun(desk04.packId, 'borrow-delta-seed');
+    expect(started.ok).toBe(true);
+    if (!started.ok) return;
+
+    const week1Run = store.getState().currentRun!;
+    const rows = selectMarketRows(week1Run, desk04);
+    const tickers = rows.map((r) => r.ticker);
+    const expectedAlphabetical = [...desk04.companies]
+      .map((c) => c.ticker)
+      .sort((a, b) => a.localeCompare(b));
+    expect(tickers).toEqual(expectedAlphabetical);
+    // Must not leave HTB/crowded names clustered consecutively at indices 0..4
+    expect(tickers.slice(0, 2)).toEqual(['ALBR', 'APXM']);
+
+    // Week 1 delta reflects any telegraph bump above baseBorrowRatePct
+    const week1TelegraphedRun = {
+      ...week1Run,
+      portfolio: {
+        ...week1Run.portfolio,
+        borrowRatesAprPct: {
+          ...week1Run.portfolio.borrowRatesAprPct,
+          BISH: 44, // +12 above 32 base
+          APXM: 3.5, // unchanged from base
+        },
+      },
+    };
+    expect(
+      selectTickerBorrowRateDeltaAprPct(week1TelegraphedRun, desk04, 'BISH'),
+    ).toBe(12);
+    expect(
+      selectTickerBorrowRateDeltaAprPct(week1TelegraphedRun, desk04, 'APXM'),
+    ).toBe(0);
+
+    // After advancing a turn, delta compares live borrow rate against lastWeekReport.topMovers previousBorrowRateAprPct
+    const adv = await store.getState().nextWeek();
+    expect(adv?.advanced).toBe(true);
+    const week2Run = store.getState().currentRun!;
+    const bishMove = week2Run.lastWeekReport!.topMovers.find(
+      (m) => m.ticker === 'BISH',
+    )!;
+    const expectedDelta =
+      Math.round(
+        ((week2Run.portfolio.borrowRatesAprPct.BISH ?? 0) -
+          bishMove.previousBorrowRateAprPct) *
+          10,
+      ) / 10;
+    expect(
+      selectTickerBorrowRateDeltaAprPct(week2Run, desk04, 'BISH'),
+    ).toBe(expectedDelta);
+
+    // When borrow fees are disabled (Desk 1), delta is always 0
+    const desk01 = getPackById('desk01-going-short')!;
+    expect(
+      selectTickerBorrowRateDeltaAprPct(week1TelegraphedRun, desk01, 'SHOR'),
+    ).toBe(0);
   });
 });

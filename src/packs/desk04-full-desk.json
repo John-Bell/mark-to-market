@@ -59,7 +59,7 @@
       "beta": 1.5,
       "baseBorrowRatePct": 16,
       "squeezeRisk": "medium",
-      "summary": "Richly valued cloud platform sensitive to billings revisions."
+      "summary": "Enterprise SaaS roll-up priced for sustained double-digit ARR growth."
     },
     {
       "id": "apex-micro",
@@ -71,9 +71,9 @@
       "weeklyDividend": 0,
       "weeklyVolatilityPct": 7.0,
       "beta": 1.55,
-      "baseBorrowRatePct": 14,
-      "squeezeRisk": "medium",
-      "summary": "Fabless chip designer trading on aggressive AI server forecasts."
+      "baseBorrowRatePct": 3.5,
+      "squeezeRisk": "low",
+      "summary": "Fabless UK semiconductor designer backed by consensus AI server growth estimates."
     },
     {
       "id": "bishopsgate-fintech",
@@ -87,7 +87,7 @@
       "beta": 1.35,
       "baseBorrowRatePct": 32,
       "squeezeRisk": "high",
-      "summary": "Heavily shorted digital lender prone to violent borrow spikes and squeezes."
+      "summary": "Subprime digital lender facing rising funding costs and tight equity float."
     },
     {
       "id": "mayfair-retail",
@@ -101,7 +101,7 @@
       "beta": 1.25,
       "baseBorrowRatePct": 28,
       "squeezeRisk": "high",
-      "summary": "Crowded retail short with tight free float and private equity buyout chatter."
+      "summary": "Heritage high-street retailer navigating heavy lease debt and periodic take-private chatter."
     },
     {
       "id": "britannia-air",
@@ -115,7 +115,7 @@
       "beta": 1.4,
       "baseBorrowRatePct": 26,
       "squeezeRisk": "high",
-      "summary": "Debt-laden carrier facing fuel volatility and crowded hedge fund short interest."
+      "summary": "Leveraged regional airline balancing fleet debt, jet-fuel swings, and seasonal fares."
     },
     {
       "id": "severn-grid",
@@ -129,7 +129,7 @@
       "beta": 0.55,
       "baseBorrowRatePct": 1.5,
       "squeezeRisk": "none",
-      "summary": "Regulated utility anchor with zero squeeze risk and reliable dividends."
+      "summary": "Regulated UK grid and water operator paying steady periodic cash dividends."
     },
     {
       "id": "thames-valley-foods",
@@ -143,7 +143,7 @@
       "beta": 0.65,
       "baseBorrowRatePct": 1.8,
       "squeezeRisk": "none",
-      "summary": "Steady grocery staple paying regular periodic cash dividends."
+      "summary": "National grocery distributor with private-label scale and regular cash dividends."
     },
     {
       "id": "albion-rail",
@@ -185,7 +185,7 @@
       "beta": 0.48,
       "baseBorrowRatePct": 1.5,
       "squeezeRisk": "none",
-      "summary": "Defensive pharmaceutical group offering low-correlation ballast."
+      "summary": "Specialty pharmaceutical group with patent-protected NHS and European hospital sales."
     }
   ],
   "catalystPool": [

@@ -117,6 +117,46 @@ export function getMoneyChangeDirection(amountPence: number): ChangeDirection {
   return 'flat';
 }
 
+export interface BorrowRateTrendMeta {
+  readonly direction: 'up' | 'down';
+  readonly deltaPts: number;
+  readonly label: string;
+  readonly ariaLabel: string;
+  readonly isSharpSpike: boolean;
+}
+
+/**
+ * Formats meaningful 1-week borrow-rate changes (>= 2 APR pts) so players can spot
+ * crowding spikes or easing carry without visual noise from tiny sub-1% drift.
+ */
+export function getBorrowRateTrendMeta(
+  deltaAprPct: number,
+): BorrowRateTrendMeta | null {
+  if (!Number.isFinite(deltaAprPct) || Math.abs(deltaAprPct) < 2) {
+    return null;
+  }
+  const rounded = Math.round(deltaAprPct);
+  if (rounded === 0) {
+    return null;
+  }
+  if (rounded > 0) {
+    return {
+      direction: 'up',
+      deltaPts: rounded,
+      label: `↑+${rounded}`,
+      ariaLabel: `up ${rounded} points from last week`,
+      isSharpSpike: rounded >= 8,
+    };
+  }
+  return {
+    direction: 'down',
+    deltaPts: rounded,
+    label: `↓${rounded}`,
+    ariaLabel: `down ${Math.abs(rounded)} points from last week`,
+    isSharpSpike: false,
+  };
+}
+
 export function formatLeverage(value: number | null): string {
   if (value === null || !Number.isFinite(value)) {
     return '—';

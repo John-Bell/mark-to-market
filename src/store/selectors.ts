@@ -82,6 +82,7 @@ export interface PositionCardViewModel {
   readonly unrealizedPnlPct: number;
   readonly realizedPnlPence: number;
   readonly borrowRateAprPct: number;
+  readonly borrowRateDeltaAprPct: number;
   readonly squeezeRisk: SqueezeRisk;
   readonly weeklyBorrowFeePence: number;
   readonly liquidationPricePence: number | null;
@@ -103,6 +104,7 @@ export interface MarketRowViewModel {
   readonly weeklyReturnPct: number;
   readonly priceHistoryPence: readonly number[];
   readonly borrowRateAprPct: number;
+  readonly borrowRateDeltaAprPct: number;
   readonly squeezeRisk: SqueezeRisk;
   readonly positionShares: number;
   readonly exDivNextWeek: boolean;
@@ -291,6 +293,39 @@ export function selectTickerCatalystPreviews(
     }));
 }
 
+/**
+ * Computes the net 1-week borrow-rate change (in APR percentage points) for a ticker,
+ * capturing both market-tick spikes/reversion and newly telegraphed squeeze bumps
+ * without requiring extra fields on persisted `RunState`.
+ */
+export function selectTickerBorrowRateDeltaAprPct(
+  run: RunState,
+  pack: ScenarioPack,
+  ticker: string,
+): number {
+  if (!pack.mechanics.enableBorrowFees) {
+    return 0;
+  }
+
+  const company = pack.companies.find((c) => c.ticker === ticker);
+  const currentBorrow =
+    run.portfolio.borrowRatesAprPct[ticker] ?? company?.baseBorrowRatePct ?? 0;
+
+  let previousBorrow: number | undefined;
+  if (run.lastWeekReport) {
+    const move = run.lastWeekReport.topMovers.find((m) => m.ticker === ticker);
+    previousBorrow = move?.previousBorrowRateAprPct;
+  } else {
+    previousBorrow = company?.baseBorrowRatePct;
+  }
+
+  if (previousBorrow === undefined) {
+    return 0;
+  }
+
+  return normalizeZero(Math.round((currentBorrow - previousBorrow) * 10) / 10);
+}
+
 export function selectPositionCards(
   run: RunState,
   pack: ScenarioPack,
@@ -332,6 +367,11 @@ export function selectPositionCards(
       unrealizedPnlPct,
       realizedPnlPence: pos.realizedPnlPence,
       borrowRateAprPct: run.portfolio.borrowRatesAprPct[ticker] ?? 0,
+      borrowRateDeltaAprPct: selectTickerBorrowRateDeltaAprPct(
+        run,
+        pack,
+        ticker,
+      ),
       squeezeRisk: company?.squeezeRisk ?? 'none',
       weeklyBorrowFeePence: carry.byTicker[ticker]?.borrowFeePence ?? 0,
       liquidationPricePence: singleStockLiquidationPrice(
@@ -363,7 +403,7 @@ export function selectMarketRows(
   run: RunState,
   pack: ScenarioPack,
 ): readonly MarketRowViewModel[] {
-  return pack.companies.map((company) => {
+  const rows = pack.companies.map((company) => {
     const history = run.priceHistoryPence[company.ticker] ?? [];
     const currentPricePence =
       run.portfolio.pricesPence[company.ticker] ??
@@ -397,6 +437,11 @@ export function selectMarketRows(
       borrowRateAprPct:
         run.portfolio.borrowRatesAprPct[company.ticker] ??
         company.baseBorrowRatePct,
+      borrowRateDeltaAprPct: selectTickerBorrowRateDeltaAprPct(
+        run,
+        pack,
+        company.ticker,
+      ),
       squeezeRisk: company.squeezeRisk,
       positionShares: run.portfolio.positions[company.ticker]?.shares ?? 0,
       exDivNextWeek: divInfo?.exDivNextWeek ?? false,
@@ -404,6 +449,9 @@ export function selectMarketRows(
       pendingCatalysts: pending,
     };
   });
+
+  // Neutral alphabetical ticker order avoids clustering HTB/crowded names at the top of the tape
+  return rows.sort((a, b) => a.ticker.localeCompare(b.ticker));
 }
 
 export function selectTradePreview(

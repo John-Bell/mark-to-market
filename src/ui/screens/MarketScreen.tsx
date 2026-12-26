@@ -7,6 +7,7 @@ import type { MarketRowViewModel } from '../../store/selectors';
 import {
   formatMoney,
   formatPercent,
+  getBorrowRateTrendMeta,
   getPercentChangeDirection,
   getRegimeMeta,
 } from '../format';
@@ -262,6 +263,9 @@ export function MarketScreen({
             const showBorrow =
               pack.uiUnlocks.showBorrowBadges && pack.mechanics.enableBorrowFees;
             const isHtb = row.borrowRateAprPct >= 15;
+            const borrowTrend = showBorrow
+              ? getBorrowRateTrendMeta(row.borrowRateDeltaAprPct)
+              : null;
             const showExDiv =
               pack.mechanics.enableDividends &&
               row.exDivNextWeek &&
@@ -312,15 +316,34 @@ export function MarketScreen({
                       <div className="flex flex-wrap items-center gap-gutter-xs pt-0.5">
                         {showBorrow && (
                           <span
-                            className={`px-gutter-sm py-0.5 rounded-sm font-sans text-label-sm font-semibold tabular-nums ${
+                            className={`inline-flex items-center gap-1 px-gutter-sm py-0.5 rounded-sm font-sans text-label-sm font-semibold tabular-nums ${
                               isHtb
                                 ? 'bg-caution-container text-on-caution-container'
                                 : 'bg-surface-elevated text-on-surface-variant'
                             }`}
                           >
-                            {isHtb
-                              ? `HTB ${row.borrowRateAprPct.toFixed(0)}%`
-                              : `GC · ${row.borrowRateAprPct.toFixed(0)}% Borrow`}
+                            <span>
+                              {isHtb
+                                ? `HTB ${row.borrowRateAprPct.toFixed(0)}%`
+                                : `GC · ${row.borrowRateAprPct.toFixed(0)}% Borrow`}
+                            </span>
+                            {borrowTrend && (
+                              <span
+                                data-testid={`borrow-trend-${row.ticker}`}
+                                aria-label={borrowTrend.ariaLabel}
+                                className={
+                                  borrowTrend.direction === 'up'
+                                    ? borrowTrend.isSharpSpike
+                                      ? 'text-on-danger-container font-bold'
+                                      : isHtb
+                                        ? 'font-bold'
+                                        : 'text-caution font-bold'
+                                    : 'opacity-75'
+                                }
+                              >
+                                {borrowTrend.label}
+                              </span>
+                            )}
                           </span>
                         )}
 

@@ -163,4 +163,38 @@ describe('Bundled UK ScenarioPacks', () => {
       getEligibleCompaniesForCatalyst(career52, c52Supply).map((c) => c.ticker),
     ).toEqual(['ALBR', 'TYNE']);
   });
+
+  it('keeps bundled company summaries free of archetype/borrow spoilers and includes cheap GC hype setups', () => {
+    const spoilerPatterns = [
+      /\bHTB\b/i,
+      /\bzero squeeze risk\b/i,
+      /\bcrowded short\b/i,
+      /\bviolent borrow spikes?\b/i,
+      /\belevated borrow costs?\b/i,
+      /\bhefty periodic ex-dividend\b/i,
+      /\blow-correlation ballast\b/i,
+    ];
+
+    for (const pack of BUNDLED_PACKS) {
+      for (const company of pack.companies) {
+        for (const pattern of spoilerPatterns) {
+          expect(
+            pattern.test(company.summary),
+            `${pack.packId} ${company.ticker} summary leaks spoiler pattern ${pattern}: "${company.summary}"`,
+          ).toBe(false);
+        }
+      }
+    }
+
+    for (const packId of ['desk02-cost-of-carry', 'desk04-full-desk', 'career-52']) {
+      const pack = getPackById(packId)!;
+      const gcHype = pack.companies.filter(
+        (c) => c.archetype === 'overvalued-hype' && c.baseBorrowRatePct <= 5,
+      );
+      expect(
+        gcHype.length,
+        `${packId} should include at least one quietly priced GC overvalued-hype company`,
+      ).toBeGreaterThanOrEqual(1);
+    }
+  });
 });
