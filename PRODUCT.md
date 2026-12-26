@@ -40,7 +40,7 @@ Every run uses the exact same procedural engine driven by a validated JSON `Scen
 - **Desk 2 (`desk02-cost-of-carry`):** 12w, +2.5% hurdle, 1.5x cap (67% IM / 40% MM), 40% shutdown floor, 8 stocks, borrow fees + dividends ON, squeezes/redemptions OFF. Unlocks borrow badges and carry breakdown; guarantees an activist report inside Weeks 4–7.
 - **Desk 3 (`desk03-margin-survival`):** 13w, +2.5% hurdle, 2.5x cap (40% IM / 25% MM), 45% shutdown floor, 8 stocks, borrow fees + dividends ON, Risk-Off heavy, squeezes/redemptions OFF. Unlocks `Margin Cushion`; guarantees a supply shock (Weeks 4–7) and hype rebound (Weeks 8–11).
 - **Desk 4 (`desk04-full-desk`):** 13w, +2.5% hurdle, 2.5x cap (40% IM / 25% MM), 50% shutdown floor, 10 stocks, all mechanics ON, Week-13 quarterly LP review (20% redemption on miss). Unlocks Redemption Tracker; guarantees an activist short (Weeks 3–5) and a crowded squeeze (Weeks 7–10).
-- **Career 52 (`career-52`):** 52w, +2.5% quarterly hurdle (~+10.38% compounded), 2.5x cap (40% IM / 25% MM), 50% shutdown floor, 12 stocks across all 5 archetypes, 12-template catalyst pool, all mechanics & UI ON, four quarterly LP reviews (2% AUM inflow on beat / 25% AUM redemption on miss).
+- **Career 52 (`career-52`):** 52w, +2.5% quarterly hurdle (~+10.38% compounded), 2.5x cap (40% IM / 25% MM), 50% shutdown floor, 12 stocks across all 5 archetypes, 14-template catalyst pool (including two-sided binary events), all mechanics & UI ON, four quarterly LP reviews (2% AUM inflow on beat / 25% AUM redemption on miss).
 
 Surviving to the end unlocks the next bundled tier (`cleared`); beating the target hurdle marks it `mastered`. Custom JSON packs can be imported at runtime (rejecting collisions with bundled `packId`s), are unlocked immediately, and store their own `packSnapshot` per saved run so editing or deleting a pack does not break run history.
 
@@ -74,10 +74,10 @@ Do **not** add these casually—they undermine the core game loop or mobile simp
 - Accounts, cloud sync, external CDNs, ads, or scripted buy-and-hold / beginner P/E lesson sprawl.
 
 ## 9. Balance Baseline & Known Open Threads
-Baseline 500-season Monte Carlo on `career-52.json` (post-NAV separation):
-- `idle-cash` (100 runs): 0% wins, 100.0% shutdown (£42,188 median final AUM, +0.00% median NAV return, 0.00 avg liq weeks/run, 2.55 avg squeezes/52w) — cannot win passively.
-- `balanced-ls` (200 runs): 60.0% wins (120/200), 32.0% shutdown (£70,694 median final AUM, +15.52% median NAV return, 0.05 avg liq weeks/run, 2.55 avg squeezes/52w).
-- `naive-htb-short` (200 runs): 3.5% wins (7/200), 96.0% blowup/shutdown (£39,734 median final AUM, -57.69% median NAV return, 2.02 avg liq weeks/run, 2.27 avg squeezes/52w).
+Baseline 500-season Monte Carlo on `career-52.json` (post-NAV separation & dividend/regime normalisation):
+- `idle-cash` (100 runs): 0% wins, 100.0% shutdown (£42,188 median final AUM, +0.00% median NAV return, 0.00 avg liq weeks/run, 1.97 avg squeezes/52w) — cannot win passively.
+- `balanced-ls` (200 runs): 49.5% wins (99/200), 39.5% shutdown (£65,269 median final AUM, +8.99% median NAV return, 0.06 avg liq weeks/run, 2.30 avg squeezes/52w).
+- `naive-htb-short` (200 runs): 3.5% wins (7/200), 96.0% blowup/shutdown (£39,658 median final AUM, -57.69% median NAV return, 1.79 avg liq weeks/run, 1.92 avg squeezes/52w).
 
 **Open threads for future discussion and tuning:**
 - Monitor whether `redemptionPctOnMiss: 25` vs. `2%` inflow on beat feels thrilling or overly harsh on narrow quarterly misses (tuning lever lives in pack JSON, not engine code).

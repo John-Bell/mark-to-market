@@ -197,4 +197,47 @@ describe('Bundled UK ScenarioPacks', () => {
       ).toBeGreaterThanOrEqual(1);
     }
   });
+
+  it('maintains realistic dividend yields, full catalyst coverage in flagship packs, and two-sided binary catalysts', () => {
+    for (const pack of BUNDLED_PACKS) {
+      for (const company of pack.companies) {
+        const annualYieldPct =
+          ((company.weeklyDividend * 52) / company.initialPrice) * 100;
+        expect(
+          annualYieldPct,
+          `${pack.packId} ${company.ticker} implied annual yield ${annualYieldPct.toFixed(1)}% exceeds realistic FTSE bounds`,
+        ).toBeLessThanOrEqual(10);
+      }
+    }
+
+    for (const packId of ['desk04-full-desk', 'career-52']) {
+      const pack = getPackById(packId)!;
+
+      // Every stock in Desk 4 and Career 52 must be eligible for at least one catalyst
+      for (const company of pack.companies) {
+        const eligibleTemplates = pack.catalystPool.filter((template) =>
+          getEligibleCompaniesForCatalyst(pack, template).some(
+            (c) => c.ticker === company.ticker,
+          ),
+        );
+        expect(
+          eligibleTemplates.length,
+          `${packId} ${company.ticker} has no eligible catalysts`,
+        ).toBeGreaterThanOrEqual(1);
+      }
+
+      // Must include at least two genuinely two-sided/binary catalysts (straddling 0%)
+      const binaryCatalysts = pack.catalystPool.filter(
+        (c) => c.priceShockRangePct[0] < 0 && c.priceShockRangePct[1] > 0,
+      );
+      expect(binaryCatalysts.length).toBeGreaterThanOrEqual(2);
+
+      // Crowded shorts must have at least one bearish payoff catalyst (not pure squeeze traps)
+      const crowdedBearish = pack.catalystPool.filter(
+        (c) =>
+          c.targetArchetype === 'crowded-short' && c.priceShockRangePct[0] < 0,
+      );
+      expect(crowdedBearish.length).toBeGreaterThanOrEqual(1);
+    }
+  });
 });
